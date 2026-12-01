@@ -1,0 +1,345 @@
+/* Plus Control — ONLINE MODE adapter.
+   Loaded after the app script. If window.PC_CONFIG is missing, nothing happens (demo mode).
+   The server (Postgres + RLS) is the source of truth: every action is sent to the server,
+   then the screen state is rebuilt from what the server returns. */
+(function () {
+  'use strict';
+  var CONF = window.PC_CONFIG;
+  if (!CONF || !CONF.url || !CONF.key || !window.supabase || !window.PC) return;
+
+  var sb = window.supabase.createClient(CONF.url, CONF.key, { auth: { persistSession: true, autoRefreshToken: true } });
+  var api = window.PC.create(sb);
+  var O = { in: false, st: null, tenantId: null, uuid: {}, code: {}, weeks: {}, snap: null, busy: 0, zoneId: null };
+  window.__PC_ONLINE = O;
+
+  var cap = function (s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; };
+  var low = function (s) { return String(s || '').toLowerCase(); };
+  var HM = function (t) { return t ? String(t).slice(0, 5) : ''; };
+
+  // ---------- tiny UI helpers --------------------------------------------
+  function toast(msg, bad) {
+    var el = document.getElementById('pc-toast');
+    if (!el) {
+      el = document.createElement('div'); el.id = 'pc-toast';
+      el.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:99999;max-width:92vw;padding:12px 18px;border-radius:10px;font:14px system-ui;color:#fff;box-shadow:0 8px 30px rgba(0,0,0,.25)';
+      document.body.appendChild(el);
+    }
+    el.style.background = bad ? '#9b1c1c' : '#1f2937'; el.textContent = msg; el.style.display = 'block';
+    clearTimeout(el._t); el._t = setTimeout(function () { el.style.display = 'none'; }, bad ? 6000 : 2500);
+  }
+  function busy(on) {
+    O.busy += on ? 1 : -1;
+    var el = document.getElementById('pc-busy');
+    if (!el) {
+      el = document.createElement('div'); el.id = 'pc-busy';
+      el.style.cssText = 'position:fixed;top:0;left:0;right:0;height:3px;z-index:99999;background:linear-gradient(90deg,#8A1538,#d4849b);display:none';
+      document.body.appendChild(el);
+    }
+    el.style.display = O.busy > 0 ? 'block' : 'none';
+  }
+  function fail(e) { toast((e && e.message) || String(e), true); }
+
+  // ---------- server rows -> the app's in-memory shapes -------------------
+  var wkOf = function (d) { return wkStart(d); };
+
+  function mapEmployees(rows) {
+    O.uuid = {}; O.code = {};
+    return rows.map(function (r) {
+      O.uuid[r.code] = r.id; O.code[r.id] = r.code;
+      return { id: r.code, name: r.name, email: r.email || '', role: cap(r.role), rate: +(r.salary || 0),
+        hire: r.hire_date, on: r.active ? 1 : 0, wst: r.wst || 'Old', cov: r.coverage || '', ph: '', _u: r.id };
+    });
+  }
+  function mapState(d) {
+    var emps = mapEmployees(d.employees);
+    var cfg = Object.assign({}, CFG, d.tenant && d.tenant.settings ? d.tenant.settings : {});
+    var sh = {}, kind = {};
+    d.shifts.forEach(function (s) { kind[s.code] = s.kind; if (s.kind === 'work') sh[s.code] = [HM(s.start_t), HM(s.end_t)]; });
+    O.weeks = {}; d.weeks.forEach(function (w) { O.weeks[w.week_start] = w.status; });
+
+    var R = [], ROS = {}, ri = 0;
+    d.cells.forEach(function (c) {
+      var ws = wkOf(c.day), st = O.weeks[ws], eid = O.code[c.employee_id];
+      if (!eid) return;
+      if (st === 'published') {
+        var leave = kind[c.code] === 'leave';
+        R.push({ i: ri++, date: c.day, eid: eid, code: kind[c.code] === 'work' ? c.code : 'OFF', lt: leave ? c.code : null, sp: 0, ep: 0, notes: '', leave: 0 });
+      } else {
+        var w = ROS[ws] = ROS[ws] || { cells: {}, pub: false, lock: st === 'saved', dirty: false };
+        (w.cells[eid] = w.cells[eid] || {})[c.day] = c.code;
+      }
+    });
+    var F = d.punches.map(function (p) {
+      return { id: p.id, eid: O.code[p.employee_id], m: Date.parse(p.at) / 60000,
+        type: p.kind === 'in' ? 'Check-In' : 'Check-Out', dev: p.device || 'Face + GPS',
+        lat: p.lat, lng: p.lng, dist: p.distance_m, img: null, void: p.void ? 1 : 0,
+        ed: p.edited ? { by: 'Manager', at: '', was: 'Edited' } : null, _id: p.id };
+    }).filter(function (p) { return p.eid; });
+    var by = function (x) { return x || ''; };
+    var LV = d.leave.map(function (l) { return { id: l.ref, eid: O.code[l.employee_id], from: l.from_date, to: l.to_date, days: l.days, reason: l.reason || '', st: l.status, by: by(l.decided_by), _u: l.id }; });
+    var PM = d.perm.map(function (p) { return { id: p.ref, date: p.work_date, eid: O.code[p.employee_id], type: p.kind, min: p.minutes, reason: p.reason || '', st: p.status, by: by(p.decided_by), _u: p.id }; });
+    var XR = d.extra.map(function (x) { return { id: x.ref, eid: O.code[x.employee_id], date: x.work_date, type: x.kind, hours: +x.hours, reason: x.reason || '', st: x.status, by: by(x.decided_by), _u: x.id }; });
+    var SW = d.swaps.map(function (s) { return { id: s.ref, eid: O.code[s.employee_id], date: s.day, with: O.code[s.with_id], wdate: s.with_day, reason: s.reason || '', st: s.status, by: by(s.decided_by), _u: s.id }; });
+    var z = (d.zones || [])[0];
+    O.zoneId = z ? z.id : null;
+    var ZONE = z ? { name: z.name, lat: z.lat, lng: z.lng, r: z.radius_m } : { name: '', lat: 30.0444, lng: 31.2357, r: 150 };
+    var ADJ = {};
+    (d.adj || []).forEach(function (a) { var c = O.code[a.employee_id]; if (c) ADJ[c + a.period_from + a.period_to] = +a.amount; });
+    return { E: emps, R: R, F: F, LV: LV, PM: PM, XR: XR, SW: SW, ROS: ROS, ZONE: ZONE, CFG: cfg, SH: Object.keys(sh).length ? sh : SH, ADJ: ADJ };
+  }
+
+  // leave marking + permissions are derived client-side exactly like the demo does
+  function derive() {
+    LV.forEach(function (l) {
+      if (l.st === 'Approved') R.forEach(function (r) { if (r.eid === l.eid && r.date >= l.from && r.date <= l.to && r.code !== 'OFF') r.leave = 1; });
+    });
+    PM.forEach(applyPerm);
+  }
+
+  function loadTenantData(tid) {
+    var f = function (t, q) { var x = sb.from(t).select(q || '*'); if (tid) x = x.eq('tenant_id', tid); return x.then(function (r) { if (r.error) throw r.error; return r.data; }); };
+    var isAgent = O.st && O.st.role === 'agent';
+    var tq = sb.from('tenants').select('*'); if (tid) tq = tq.eq('id', tid);
+    return Promise.all([
+      tq.then(function (r) { if (r.error) throw r.error; return r.data[0]; }),
+      isAgent ? Promise.all([sb.from('directory').select('*'), sb.from('employees').select('*')]).then(function (a) {
+        if (a[0].error) throw a[0].error; if (a[1].error) throw a[1].error;
+        var own = {}; a[1].data.forEach(function (e) { own[e.id] = e; });          // RLS: an agent receives only their own row here
+        return a[0].data.map(function (e) { return own[e.id] || { id: e.id, code: e.code, name: e.name, role: e.role, active: e.active, salary: 0, hire_date: '2000-01-01', email: '' }; });
+      }) : f('employees'),
+      f('shift_codes'), f('zones'), f('schedule_weeks'), f('schedule_cells'), f('punches'),
+      f('leave_requests'), f('extra_requests'), f('permission_requests'), f('swap_requests'), f('pay_adjustments')
+    ]).then(function (a) {
+      return mapState({ tenant: a[0], employees: a[1], shifts: a[2], zones: a[3], weeks: a[4], cells: a[5], punches: a[6], leave: a[7], extra: a[8], perm: a[9], swaps: a[10], adj: a[11] });
+    });
+  }
+
+  function install(st) {
+    E = st.E; R = st.R; F = st.F; LV = st.LV; PM = st.PM; XR = st.XR; SW = st.SW; ROS = st.ROS; ZONE = st.ZONE; CFG = st.CFG; SH = st.SH; ADJ = st.ADJ;
+    derive(); reFE(); takeSnap();
+  }
+
+  // ---------- change detection for inline edits (settings, roster, punches) --------
+  function snapOf() {
+    return {
+      E: JSON.stringify(E.map(function (e) { return [e.id, e.role, e.hire, e.rate, e.on, e.name]; })),
+      CFG: JSON.stringify(CFG), ZONE: JSON.stringify(ZONE), ADJ: JSON.stringify(ADJ),
+      F: JSON.stringify(F.map(function (p) { return [p.id, p.m, p.type, p.void]; }))
+    };
+  }
+  function takeSnap() { O.snap = snapOf(); O.snapObj = { E: E.map(function (e) { return Object.assign({}, e); }), CFG: Object.assign({}, CFG), ZONE: Object.assign({}, ZONE), ADJ: Object.assign({}, ADJ), F: F.map(function (p) { return { id: p.id, m: p.m, type: p.type, void: p.void, _id: p._id }; }) }; }
+
+  function diffSync() {
+    if (!O.in || !O.snap || !S.user) return;
+    var now = snapOf(), jobs = [], prev = O.snapObj, isMgr = S.user.role === 'Manager';
+    if (!isMgr) { takeSnap(); return; }
+    if (now.E !== O.snap) E.forEach(function (e) {
+      var p = prev.E.find(function (x) { return x.id === e.id; });
+      if (!p || !e._u) return;
+      var ch = {};
+      if (p.role !== e.role) ch.role = low(e.role);
+      if (p.hire !== e.hire) ch.hire_date = e.hire;
+      if (p.rate !== e.rate) ch.salary = e.rate;
+      if (p.on !== e.on) ch.active = !!e.on;
+      if (p.name !== e.name) ch.name = e.name;
+      if (Object.keys(ch).length) jobs.push(sb.from('employees').update(ch).eq('id', e._u));
+    });
+    if (now.CFG !== O.snap.CFG) {
+      var patch = {}; Object.keys(CFG).forEach(function (k) { if (CFG[k] !== prev.CFG[k]) patch[k] = CFG[k]; });
+      if (Object.keys(patch).length) jobs.push(api.updateSettings(patch));
+    }
+    if (now.ZONE !== O.snap.ZONE) {
+      var zrow = { name: ZONE.name, lat: ZONE.lat, lng: ZONE.lng, radius_m: Math.round(ZONE.r) };
+      jobs.push(O.zoneId ? sb.from('zones').update(zrow).eq('id', O.zoneId) : sb.from('zones').insert(zrow));
+    }
+    if (now.ADJ !== O.snap.ADJ) Object.keys(ADJ).forEach(function (k) {
+      if (ADJ[k] === prev.ADJ[k]) return;
+      var to = k.slice(-10), from = k.slice(-20, -10), code = k.slice(0, -20), u = O.uuid[code];
+      if (u) jobs.push(sb.from('pay_adjustments').upsert({ employee_id: u, period_from: from, period_to: to, amount: +ADJ[k] || 0 }, { onConflict: 'employee_id,period_from,period_to' }));
+    });
+    if (now.F !== O.snap.F) F.forEach(function (p) {
+      var o = prev.F.find(function (x) { return x.id === p.id; });
+      if (!o || !p._id) return;
+      var ch = {};
+      if (o.void !== p.void) ch.void = !!p.void;
+      if (o.m !== p.m) ch.at = new Date(p.m * 60000).toISOString();
+      if (o.type !== p.type) ch.kind = p.type === 'Check-In' ? 'in' : 'out';
+      if (Object.keys(ch).length) jobs.push(sb.from('punches').update(ch).eq('id', p._id));
+    });
+    O.snap = now; takeSnap();
+    if (jobs.length) { busy(true); Promise.all(jobs.map(function (j) { return Promise.resolve(j).then(function (r) { if (r && r.error) throw r.error; }); }))
+      .then(function () { toast(S.lang === 'ar' ? 'تم الحفظ' : 'Saved'); })
+      .catch(function (e) { fail(e); return refresh(); }).then(function () { busy(false); }); }
+  }
+
+  // ---------- refresh from the server ----------------------------------------
+  function refresh() {
+    if (!O.in) return Promise.resolve();
+    return loadTenantData(S.ownerView ? O.tenantId : null).then(function (st) {
+      var keepView = S.view; install(st); S.view = keepView; render();
+    }).catch(fail);
+  }
+  function act(promise) { busy(true); return Promise.resolve(promise).then(function (r) { if (r && r.error) throw r.error; return refresh(); }).catch(function (e) { fail(e); return refresh(); }).then(function () { busy(false); }); }
+
+  // ---------- login / lock / owner --------------------------------------------
+  function lockScreen(st) {
+    S.lock = { name: st.company, end: st.contract_end, why: st.reason || 'expired' }; S.user = null; O.in = false;
+    return sb.auth.signOut().then(function () { render(); });
+  }
+  function afterAuth(st) {
+    O.st = st; S.lock = null;
+    if (!st) { return sb.auth.signOut().then(function () { S.lerr = 1; render(); }); }
+    if (st.role === 'owner') return enterOwner(st);
+    if (st.locked) return lockScreen(st);
+    O.in = true; O.tenantId = st.tenant_id; S.ownerView = false;
+    return loadTenantData(null).then(function (data) {
+      install(data);
+      var me = E.find(function (e) { return e._u === st.employee_id; });
+      if (!me) throw new Error(S.lang === 'ar' ? 'حسابك غير مرتبط بموظف' : 'Your account is not linked to an employee record');
+      S.tid = 'ONLINE'; S.user = me; S.view = 'home'; S.lerr = 0; render();
+    });
+  }
+  function ownerTenants() {
+    return Promise.all([sb.from('tenants').select('*').order('created_at'), sb.from('employees').select('*')]).then(function (a) {
+      if (a[0].error) throw a[0].error; if (a[1].error) throw a[1].error;
+      TEN.length = 0;
+      a[0].data.forEach(function (t) {
+        var ems = a[1].data.filter(function (e) { return e.tenant_id === t.id; }).map(function (r) { return { id: r.code, name: r.name, email: r.email || '', role: cap(r.role), rate: +r.salary, hire: r.hire_date, on: r.active ? 1 : 0, ph: '', _u: r.id }; });
+        TEN.push({ id: t.id, name: t.name, start: t.contract_start, end: t.contract_end, active: t.status === 'active',
+          d: { E: ems, R: [], F: [], LV: [], PM: [], XR: [], SW: [], ROS: {}, ZONE: (typeof ZONE0 !== 'undefined' ? ZONE0 : ZONE), CFG: Object.assign({}, CFG, t.settings || {}), SH: SH, ADJ: {} } });
+      });
+    });
+  }
+  function enterOwner(st) {
+    O.in = true; O.tenantId = null; S.tid = null; S.ownerView = false;
+    return ownerTenants().then(function () {
+      OWNER.name = st.name; OWNER.email = st.email || OWNER.email;
+      S.user = OWNER; S.view = 'owner'; S.lerr = 0; render();
+    });
+  }
+  window.doLogin = function (em, pw) {
+    busy(true);
+    return sb.auth.signInWithPassword({ email: em, password: pw }).then(function (r) {
+      if (r.error) { S.lerr = 1; render(); return; }
+      return api.status().then(afterAuth);
+    }).catch(function (e) { fail(e); }).then(function () { busy(false); });
+  };
+
+  // owner actions
+  window.mkTenant = function () {
+    if (!isOwner()) return;
+    var nm = $('#cn').value.trim(), an = $('#cm').value.trim(), em = $('#ce').value.trim().toLowerCase(), st = $('#cs').value || TODAY, en = $('#cen').value;
+    if (!nm || !an || !em || !en || en < st) { S.oerr = tt('Fill every field and make sure the end date is after the start date.'); return render(); }
+    var pw = genPw();
+    busy(true);
+    api.fn({ action: 'create_company', name: nm, contract_start: st, contract_end: en, manager_name: an, manager_email: em, manager_password: pw })
+      .then(function () { S.tmp = { t: 'Company created', name: an, email: em, pw: pw }; return ownerTenants(); })
+      .then(function () { render(); }).catch(function (e) { S.oerr = e.message; render(); }).then(function () { busy(false); });
+  };
+  function ownerContract(id, start, end, status) { busy(true); return api.ownerSetContract(id, start, end, status).then(ownerTenants).then(function () { render(); }).catch(fail).then(function () { busy(false); }); }
+  window.setT = function (id, k, v) { if (!isOwner() || !v) return; var t = tById(id); if (k === 'end' && v < t.start || k === 'start' && v > t.end) return render(); ownerContract(id, k === 'start' ? v : null, k === 'end' ? v : null, null); };
+  window.extT = function (id, n) { if (!isOwner()) return; var t = tById(id); ownerContract(id, null, addMonths(t.end > TODAY ? t.end : TODAY, n), null); };
+  window.togT = function (id) { if (!isOwner()) return; var t = tById(id); ownerContract(id, null, null, t.active ? 'suspended' : 'active'); };
+  window.resetT = function (id) {
+    if (!isOwner()) return; var t = tById(id), m = t.d.E.find(function (e) { return e.role === 'Manager'; }); if (!m) return;
+    var pw = genPw(); busy(true);
+    sb.from('profiles').select('id').eq('tenant_id', id).eq('role', 'manager').then(function (r) {
+      if (r.error || !r.data.length) throw (r.error || new Error('manager not found'));
+      return api.fn({ action: 'reset_password', user_id: r.data[0].id, password: pw });
+    }).then(function () { S.tmp = { t: 'Password reset', name: m.name, email: m.email, pw: pw }; render(); }).catch(fail).then(function () { busy(false); });
+  };
+  window.openT = function (id) {
+    if (!isOwner()) return; busy(true); O.tenantId = id;
+    loadTenantData(id).then(function (st) {
+      install(st); S.tid = id; S.ownerView = true;
+      S.user = Object.assign(Object.create(OWNER), { role: 'Manager', name: 'Youssef Ahmed (Owner)', _u: null }); S.view = 'home'; render();
+    }).catch(fail).then(function () { busy(false); });
+  };
+  window.backOwner = function () { S.ownerView = false; O.tenantId = null; ownerTenants().then(function () { S.user = OWNER; S.tid = null; S.view = 'owner'; render(); }); };
+
+  // ---------- employee accounts ---------------------------------------------
+  window.addEmp = function () {
+    var n = $('#nn').value.trim(), em = $('#ne').value.trim().toLowerCase();
+    if (!n || !em) { S.eerr = tt('Enter a name and an email.'); return render(); }
+    var code = 'E' + pad(Math.max(0, Math.max.apply(null, E.map(function (e) { return +e.id.slice(1) || 0; }))) + 1), pw = genPw(), role = low($('#nr').value);
+    busy(true);
+    api.fn({ action: 'create_employee', email: em, password: pw, name: n, role: role, code: code, salary: +$('#ns').value || 0, hire_date: $('#nh').value || TODAY })
+      .then(function () { S.eerr = ''; S.tmp = { t: 'Account created', name: n, email: em, pw: pw }; return refresh(); })
+      .catch(function (e) { S.eerr = e.message; render(); }).then(function () { busy(false); });
+  };
+
+  // ---------- wrap the app's action handlers --------------------------------------
+  function wrapAfter(name, after) {
+    var orig = window[name]; if (typeof orig !== 'function') return;
+    window[name] = function () {
+      var args = arguments, ctx = after.before ? after.before.apply(null, args) : null;
+      var res = orig.apply(this, args);
+      if (!O.in || (S.user && S.user.role === 'Owner' && !S.ownerView)) return res;
+      var p = after.run(ctx, args);
+      if (p) act(p);
+      return res;
+    };
+  }
+  function lastOf(arr, ctxLen) { return arr.length > ctxLen ? arr[arr.length - 1] : null; }
+
+  wrapAfter('addLeave', { before: function () { return LV.length; }, run: function (n) { var l = lastOf(LV, n); return l && api.requestLeave(S.user._u, l.from, l.to, l.reason); } });
+  wrapAfter('addXR', { before: function () { return XR.length; }, run: function (n) { var x = lastOf(XR, n); return x && api.requestExtra(S.user._u, x.date, x.type, x.hours, x.reason); } });
+  wrapAfter('addPerm', { before: function () { return PM.length; }, run: function (n) { var p = lastOf(PM, n); return p && api.requestPermission(S.user._u, p.date, p.type, p.min, p.reason); } });
+  wrapAfter('addSW', { before: function () { return SW.length; }, run: function (n) { var s = lastOf(SW, n); return s && api.requestSwap(S.user._u, O.uuid[s.with], s.date, s.wdate, s.reason); } });
+  wrapAfter('decideLv', { run: function (_, a) { var l = LV.find(function (x) { return x.id == a[0]; }); return l && l._u && api.decide('leave', l._u, a[1]); } });
+  wrapAfter('decideXR', { run: function (_, a) { var x = XR.find(function (v) { return v.id == a[0]; }); return x && x._u && api.decide('extra', x._u, a[1]); } });
+  wrapAfter('decide', { run: function (_, a) { var p = PM.find(function (v) { return v.id == a[0]; }); return p && p._u && api.decide('permission', p._u, a[1]); } });
+  wrapAfter('decideSW', { run: function (_, a) {
+    var s = SW.find(function (x) { return x.id == a[0]; }); if (!s || !s._u) return null;
+    return (a[1] === 'accept' || a[1] === 'decline') ? api.respondSwap(s._u, a[1] === 'accept') : api.decide('swap', s._u, a[1]);
+  } });
+
+  function weekPayload(ws) {
+    var w = getW(ws), ds = wkDays(ws), cells = [];
+    E.filter(function (e) { return e.on && e.role === 'Agent'; }).forEach(function (e) {
+      ds.forEach(function (d) { var c = (w.cells[e.id] || {})[d]; if (c) cells.push({ emp: O.uuid[e.id], day: d, code: c }); });
+    });
+    return cells;
+  }
+  var _save = window.saveW;
+  window.saveW = function () { _save.apply(this, arguments); if (O.in && isM()) act(sb.rpc('save_week', { p_week: RW, p_status: 'saved', p_cells: weekPayload(RW) })); };
+  var _pub = window.publishW;
+  window.publishW = function () {
+    var ws = RW, payload = weekPayload(ws);
+    _pub.apply(this, arguments);
+    if (O.in && isM()) act(sb.rpc('save_week', { p_week: ws, p_status: 'published', p_cells: payload }));
+  };
+
+  // punching: the server decides (zone, time, face flag). The app's local push is reconciled by the refresh.
+  var _punch = window.doPunch;
+  window.doPunch = function () {
+    var n = F.length;
+    return Promise.resolve(_punch.apply(this, arguments)).then(function () {
+      if (!O.in || F.length <= n) return;
+      var p = F[F.length - 1];
+      var up = !p.img ? Promise.resolve(null) : fetch(p.img).then(function (r) { return r.blob(); })
+        .then(function (b) { return api.uploadPhoto(O.st.tenant_id, O.st.employee_id, b); }).catch(function () { return null; });
+      return up.then(function (path) {
+        return api.punch(p.type === 'Check-In' ? 'in' : 'out', p.lat, p.lng, path, true, p.dev);
+      }).then(function () { return refresh(); }).catch(function (e) { S.pmsg = e.message; return refresh(); });
+    });
+  };
+
+  // ---------- render hook: logout detection + inline-edit sync ----------------------
+  var _render = window.render;
+  window.render = function () {
+    var r = _render.apply(this, arguments);
+    try {
+      if (O.in && !S.user && !S.lock) { O.in = false; sb.auth.signOut(); }
+      else if (O.in && S.user) diffSync();
+    } catch (e) { console.error(e); }
+    return r;
+  };
+
+  // ---------- keep the session across reloads ---------------------------------------
+  sb.auth.getSession().then(function (r) {
+    if (!r.data || !r.data.session) return;
+    busy(true);
+    return api.status().then(afterAuth).catch(function () { return sb.auth.signOut(); }).then(function () { busy(false); });
+  });
+})();
