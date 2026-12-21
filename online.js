@@ -47,7 +47,7 @@
     return rows.map(function (r) {
       O.uuid[r.code] = r.id; O.code[r.id] = r.code;
       return { id: r.code, name: r.name, email: r.email || '', role: cap(r.role), _p: r.profile_id, rate: +(r.salary || 0),
-        hire: r.hire_date, on: r.active ? 1 : 0, sch: r.in_schedule === false ? 0 : 1, wst: r.wst || 'Old', cov: r.coverage || '', ph: '', _u: r.id };
+        hire: r.hire_date, jt: r.job_title || '', on: r.active ? 1 : 0, sch: r.in_schedule === false ? 0 : 1, wst: r.wst || 'Old', cov: r.coverage || '', ph: '', _u: r.id };
     });
   }
   function mapState(d) {
@@ -276,12 +276,16 @@
 
   // ---------- employee accounts ---------------------------------------------
   window.addEmp = function () {
-    var n = $('#nn').value.trim(), em = $('#ne').value.trim().toLowerCase();
+    var n = $('#nn').value.trim(), em = $('#ne').value.trim().toLowerCase(), jt = $('#njl') ? $('#njl').value.trim() : '';
     if (!n || !em) { S.eerr = tt('Enter a name and an email.'); return render(); }
     var code = 'E' + pad(Math.max(0, Math.max.apply(null, E.map(function (e) { return +e.id.slice(1) || 0; }))) + 1), pw = genPw(), role = low($('#nr').value);
     busy(true);
     api.fn({ action: 'create_employee', email: em, password: pw, name: n, role: role, code: code, salary: ($('#ns') ? +$('#ns').value : 0) || 0, hire_date: $('#nh').value || TODAY })
-      .then(function () { S.eerr = ''; S.tmp = { t: 'Account created', name: n, email: em, pw: pw }; return refresh(); })
+      .then(function () {
+        S.eerr = ''; S.tmp = { t: 'Account created', name: n, email: em, pw: pw };
+        if (!jt) return refresh();
+        return sb.from('employees').update({ job_title: jt }).eq('email', em).then(function () { return refresh(); });
+      })
       .catch(function (e) { S.eerr = e.message; render(); }).then(function () { busy(false); });
   };
 
@@ -395,7 +399,7 @@
     var e = E.find(function (x) { return x.id === obj.id; });
     if (!e || !e._u) return Promise.resolve();
     busy(true);
-    var patch = { name: obj.name, email: obj.email, role: low(obj.role), hire_date: obj.hire, in_schedule: obj.sch !== 0 };
+    var patch = { name: obj.name, email: obj.email, role: low(obj.role), hire_date: obj.hire, job_title: obj.jt || null, in_schedule: obj.sch !== 0 };
     if (obj.code && obj.code !== e.id) patch.code = obj.code;
     return sb.from('employees').update(patch).eq('id', e._u).then(function (r) {
       if (r.error) throw r.error;
