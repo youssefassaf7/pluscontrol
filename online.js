@@ -89,12 +89,13 @@
     var PM = d.perm.map(function (p) { return { id: p.ref, date: p.work_date, eid: O.code[p.employee_id], type: p.kind, min: p.minutes, reason: p.reason || '', st: p.status, by: by(p.decided_by), _u: p.id }; });
     var XR = d.extra.map(function (x) { return { id: x.ref, eid: O.code[x.employee_id], date: x.work_date, type: x.kind, hours: +x.hours, reason: x.reason || '', st: x.status, by: by(x.decided_by), _u: x.id }; });
     var SW = d.swaps.map(function (s) { return { id: s.ref, eid: O.code[s.employee_id], date: s.day, with: O.code[s.with_id], wdate: s.with_day, reason: s.reason || '', st: s.status, by: by(s.decided_by), _u: s.id }; });
+    var SV = (d.service || []).map(function (s) { return { id: s.ref, eid: O.code[s.employee_id], k: s.kind, date: s.work_date, end: s.end_date || s.work_date, item: s.item || '', reason: s.reason || '', st: s.status, by: by(s.decided_by), _u: s.id }; });
     var z = (d.zones || [])[0];
     O.zoneId = z ? z.id : null;
     var ZONE = z ? { name: z.name, lat: z.lat, lng: z.lng, r: z.radius_m } : { name: '', lat: 30.0444, lng: 31.2357, r: 150 };
     var ADJ = {};
     (d.adj || []).forEach(function (a) { var c = O.code[a.employee_id]; if (c) ADJ[c + a.period_from + a.period_to] = +a.amount; });
-    return { E: emps, R: R, F: F, LV: LV, PM: PM, XR: XR, SW: SW, ROS: ROS, ZONE: ZONE, CFG: cfg, SH: sh, SHL: shl, LT: lt, NO: no, SCOL: scol, SLBL: lbl, ADJ: ADJ };
+    return { E: emps, R: R, F: F, LV: LV, PM: PM, XR: XR, SW: SW, SV: SV, ROS: ROS, ZONE: ZONE, CFG: cfg, SH: sh, SHL: shl, LT: lt, NO: no, SCOL: scol, SLBL: lbl, ADJ: ADJ };
   }
 
   // leave marking + permissions are derived client-side exactly like the demo does
@@ -117,14 +118,14 @@
         return a[0].data.map(function (e) { return own[e.id] || { id: e.id, code: e.code, name: e.name, role: e.role, active: e.active, salary: 0, hire_date: '2000-01-01', email: '' }; });
       }) : f('employees'),
       f('shift_codes'), f('zones'), f('schedule_weeks'), f('schedule_cells'), f('punches'),
-      f('leave_requests'), f('extra_requests'), f('permission_requests'), f('swap_requests'), f('pay_adjustments')
+      f('leave_requests'), f('extra_requests'), f('permission_requests'), f('swap_requests'), f('pay_adjustments'), f('service_requests')
     ]).then(function (a) {
-      return mapState({ tenant: a[0], employees: a[1], shifts: a[2], zones: a[3], weeks: a[4], cells: a[5], punches: a[6], leave: a[7], extra: a[8], perm: a[9], swaps: a[10], adj: a[11] });
+      return mapState({ tenant: a[0], employees: a[1], shifts: a[2], zones: a[3], weeks: a[4], cells: a[5], punches: a[6], leave: a[7], extra: a[8], perm: a[9], swaps: a[10], adj: a[11], service: a[12] });
     });
   }
 
   function install(st) {
-    E = st.E; R = st.R; F = st.F; LV = st.LV; PM = st.PM; XR = st.XR; SW = st.SW; ROS = st.ROS; ZONE = st.ZONE; CFG = st.CFG; SH = st.SH; SHL = st.SHL; LT = st.LT; NO = st.NO; SCOL = st.SCOL || {}; SLBL = st.SLBL || {}; ADJ = st.ADJ;
+    E = st.E; R = st.R; F = st.F; LV = st.LV; PM = st.PM; XR = st.XR; SW = st.SW; SV = st.SV || []; ROS = st.ROS; ZONE = st.ZONE; CFG = st.CFG; SH = st.SH; SHL = st.SHL; LT = st.LT; NO = st.NO; SCOL = st.SCOL || {}; SLBL = st.SLBL || {}; ADJ = st.ADJ;
     derive(); reFE(); takeSnap();
   }
 
@@ -309,6 +310,8 @@
   wrapAfter('addSW', { before: function () { return SW.length; }, run: function (n) { var s = lastOf(SW, n); return s && api.requestSwap(S.user._u, O.uuid[s.with], s.date, s.wdate, s.reason); } });
   wrapAfter('decideLv', { run: function (_, a) { var l = LV.find(function (x) { return x.id == a[0]; }); return l && l._u && api.decide('leave', l._u, a[1]); } });
   wrapAfter('decideXR', { run: function (_, a) { var x = XR.find(function (v) { return v.id == a[0]; }); return x && x._u && api.decide('extra', x._u, a[1]); } });
+  wrapAfter('addSV', { before: function () { return SV.length; }, run: function (n) { var s = lastOf(SV, n); return s && api.requestService(S.user._u, s.k, s.date, s.end, s.item, s.reason); } });
+  wrapAfter('decideSV', { run: function (_, a) { var s = SV.find(function (v) { return v.id == a[0]; }); return s && s._u && api.decide('service', s._u, a[1]); } });
   wrapAfter('decide', { run: function (_, a) { var p = PM.find(function (v) { return v.id == a[0]; }); return p && p._u && api.decide('permission', p._u, a[1]); } });
   wrapAfter('decideSW', { run: function (_, a) {
     var s = SW.find(function (x) { return x.id == a[0]; }); if (!s || !s._u) return null;

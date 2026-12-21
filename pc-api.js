@@ -30,10 +30,10 @@
       // ---- reads (RLS decides what each role gets) ----
       load: async () => {
         const q = (t, s = '*') => T(t).select(s).then(ok);
-        const [employees, shifts, zones, weeks, cells, punches, leave, extra, perm, swaps] = await Promise.all([
+        const [employees, shifts, zones, weeks, cells, punches, leave, extra, perm, swaps, service] = await Promise.all([
           q('employees'), q('shift_codes'), q('zones'), q('schedule_weeks'), q('schedule_cells'),
-          q('punches'), q('leave_requests'), q('extra_requests'), q('permission_requests'), q('swap_requests')]);
-        return { employees, shifts, zones, weeks, cells, punches, leave, extra, perm, swaps };
+          q('punches'), q('leave_requests'), q('extra_requests'), q('permission_requests'), q('swap_requests'), q('service_requests')]);
+        return { employees, shifts, zones, weeks, cells, punches, leave, extra, perm, swaps, service };
       },
       directory: async () => ok(await T('directory').select('*')),
       dailyLog: async (from, to) => ok(await T('daily_log').select('*').gte('day', from).lte('day', to)),
@@ -54,6 +54,8 @@
         ok(await T('permission_requests').insert({ employee_id: employeeId, work_date: date, kind, minutes, reason }).select().single()),
       requestSwap: async (employeeId, withId, day, withDay, reason) =>
         ok(await T('swap_requests').insert({ employee_id: employeeId, with_id: withId, day, with_day: withDay, reason }).select().single()),
+      requestService: async (employeeId, kind, date, endDate, item, reason) =>
+        ok(await T('service_requests').insert({ employee_id: employeeId, kind, work_date: date, end_date: endDate || null, item: item || null, reason: reason || null }).select().single()),
       decide: async (kind, id, decision) => ok(await sb.rpc('decide', { p_kind: kind, p_id: id, p_decision: decision })), // kind: leave|extra|permission|swap
       respondSwap: async (id, accept) => ok(await sb.rpc('respond_swap', { p_id: id, p_accept: accept })),
       updateSettings: async (patch) => ok(await sb.rpc('update_settings', { p_settings: patch })),
