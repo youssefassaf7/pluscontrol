@@ -360,6 +360,8 @@
       else if (navigator.clearAppBadge) navigator.clearAppBadge();
     } catch (e) {}
   }
+  window.__pcPaintNotes = paintNotes;
+  setInterval(function () { if (document.getElementById('pc-notes-btn')) paintNotes(); }, 2000);
   function loadNotes(force) {
     if (!O.in || notesLoading) return;
     if (!force && Date.now() - notesAt < 60000) return;
