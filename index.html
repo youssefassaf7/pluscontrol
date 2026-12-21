@@ -116,10 +116,10 @@ else top=tbl(['Employee','Start date','Time with company','Entitlement','Used','
 const ls=scope(LV).slice().sort((a,b)=>a.from<b.from?1:-1);
 return`<h2>Annual Leave</h2>${U().role=='Admin'?'<p class="ro">You can approve or reject leave requests. Everything else is view only.</p>':''}${top}<h3>Leave requests</h3>${tbl(['Request ID','Employee','From','To','Days','Reason','Status','Decided by',''],ls.map(l=>`<tr><td>${l.id}</td><td>${EM(l.eid).name}</td><td>${l.from}</td><td>${l.to}</td><td>${l.days}</td><td>${esc(l.reason)}</td><td><span class="t ${sc[l.st]}">${l.st}</span></td><td>${esc(l.by)}</td><td>${canAp()&&l.st=='Pending'?`<button class="btn" onclick="decideLv('${l.id}','Approved')">Approve</button> <button class="btn r" onclick="decideLv('${l.id}','Rejected')">Reject</button>`:''}</td></tr>`).join(''))}`};
 V.settings=()=>{const d=isM()?'':'disabled',cf=(k,l,st)=>`<div><label class="note">${l}</label><br><input ${d} type="number" step="${st||1}" style="width:100px" value="${CFG[k]}" onchange="CFG['${k}']=+this.value;render()"></div>`;
-return`<h2>Settings</h2>${isM()?'':'<p class="ro">View only. Only the Manager can change settings.</p>'}<details class='card' open><summary><b>People</b></summary><h3>Staff roster</h3>${tbl(['ID','Name','Email','Role','Start date','Status',''],E.filter(e=>e.on).sort((a,b)=>String(a.id).localeCompare(String(b.id),undefined,{numeric:true})).map(e=>`<tr><td>${e.id}</td><td>${esc(e.name)}</td><td>${esc(e.email)}</td><td>${e.role}</td><td>${e.hire}</td><td><span class="t ok">Active</span></td><td>${isM()?`<button class="btn g" onclick="openEmpEdit('${e.id}')">Edit</button> <button class="btn g" onclick="askArchive('${e.id}')">Delete</button>`:''}</td></tr>`).join(''))}
+return`<h2>Settings</h2>${isM()?'':'<p class="ro">View only. Only the Manager can change settings.</p>'}<details class='card' open><summary><b>People</b></summary><h3>Staff roster</h3>${tbl(['ID','Name','Email','Role','Start date','Status',''],E.filter(e=>e.on).sort((a,b)=>String(a.id).localeCompare(String(b.id),undefined,{numeric:true})).map(e=>`<tr><td>${e.id}</td><td>${esc(e.name)}${e.jt?`<div class="note">${esc(e.jt)}</div>`:''}</td><td>${esc(e.email)}</td><td>${e.role}</td><td>${e.hire}</td><td><span class="t ok">Active</span></td><td>${isM()?`<button class="btn g" onclick="openEmpEdit('${e.id}')">Edit</button> <button class="btn g" onclick="askArchive('${e.id}')">Delete</button>`:''}</td></tr>`).join(''))}
 ${isM()?empEditCard():''}
 ${isM()?archivedSection():''}
-${isM()?`<div class="bar" style="margin-top:8px"><input id="nn" placeholder="Name"><input id="ne" placeholder="Email"><select id="nr"><option>Agent</option><option>Admin</option><option>Manager</option></select><input id="nh" type="date" title="Start date"><button class="btn" onclick="addEmp()">Add employee</button></div>`:''}
+${isM()?`<div class="bar" style="margin-top:8px"><input id="nn" placeholder="Name"><input id="ne" placeholder="Email"><input id="nj" placeholder="Job title" style="width:170px"><select id="nr"><option>Agent</option><option>Admin</option><option>Manager</option></select><input id="nh" type="date" title="Start date"><button class="btn" onclick="addEmp()">Add employee</button></div>`:''}
 ${pwCard()}</details><details class='card' open><summary><b>Shifts</b></summary>${shiftDefs()}</details><details class='card'><summary><b>Attendance location</b></summary><div id='zslot'></div></details><details class='card'><summary><b>Leave policy</b></summary><div class="card bar">${cf('minM','Min. months before first leave')}${cf('l1','Days in first year')}${cf('l2','Days from year 2')}${cf('l3','Days after long service')}${cf('l3y','Years for long service')}</div></details>`};
 
 function shiftDefs(){
@@ -270,13 +270,14 @@ return`<h3>Punch zone</h3><div class='card'><div class='bar'>${f('Name','name','
 function pwCard(){if(!isM())return'';return`<h3>Account passwords</h3><div class='card'><p class='note'>Every account starts on the same first password. Reset any employee back to it here; they set their own on the next sign-in.</p>${E.filter(e=>e.on).map(e=>`<div class='bar'><span style='min-width:150px'>${e.name}</span><button class='btn g' onclick='setPw("${e.id}")'>Reset to shared password</button><span id='rm${e.id}' class='note'></span></div>`).join('')}</div>`}
 
 function empPunches(id){return F.filter(p=>p.eid==id).length}
-function openEmpEdit(id){if(!isM())return;const e=EM(id);if(!e)return;S.empEdit={id:id,name:e.name,email:e.email||'',role:e.role,hire:e.hire||''};render()}
+function openEmpEdit(id){if(!isM())return;const e=EM(id);if(!e)return;S.empEdit={id:id,name:e.name,email:e.email||'',role:e.role,hire:e.hire||'',jt:e.jt||''};render()}
 function cancelEmpEdit(){S.empEdit=null;S.empPending=null;render()}
 function empEditCard(){
   const e=S.empEdit;if(!e)return'';
   return `<div class="card" id="empedit" style="border-color:var(--pri)"><b>Edit employee ${esc(e.id)}</b>
   <div class="bar" style="margin-top:8px"><label class="note">Code</label><input id="ec" value="${esc(e.id)}" style="width:90px">
   <label class="note">Name</label><input id="en" value="${esc(e.name)}" style="width:190px">
+  <label class="note">Job title</label><input id="ejt" value="${esc(e.jt||'')}" style="width:170px">
   <label class="note">Email</label><input id="ee" value="${esc(e.email)}" style="width:220px">
   <label class="note">Role</label><select id="er">${['Manager','Admin','Agent'].map(r=>`<option ${r==e.role?'selected':''}>${r}</option>`).join('')}</select>
   <label class="note">Start date</label><input id="eh" type="date" value="${e.hire||''}">
@@ -287,12 +288,12 @@ function empEditCard(){
 }
 async function saveEmp(){
   if(!isM()||!S.empEdit)return;
-  const e=S.empEdit,msg=$('#emmsg'),code=($('#ec').value||'').trim().toUpperCase(),name=($('#en').value||'').trim(),email=($('#ee').value||'').trim(),role=$('#er').value,hire=$('#eh').value,sch=$('#es').checked?1:0;
+  const e=S.empEdit,msg=$('#emmsg'),code=($('#ec').value||'').trim().toUpperCase(),name=($('#en').value||'').trim(),email=($('#ee').value||'').trim(),role=$('#er').value,hire=$('#eh').value,jt=($('#ejt').value||'').trim(),sch=$('#es').checked?1:0;
   if(!/^[A-Z0-9]{1,8}$/.test(code)){msg.textContent=tt('Use 1 to 8 letters or digits for the code.');return}
   if(code!==e.id&&E.some(x=>String(x.id).toUpperCase()===code)){msg.textContent=tt('This code is already used by another employee.');return}
   if(!name){msg.textContent=tt('Enter a name.');return}
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){msg.textContent=tt('Enter a valid email.');return}
-  const obj={id:e.id,code:code,name:name,email:email,role:role,hire:hire||null,sch:sch,oldRole:e.role};
+  const obj={id:e.id,code:code,name:name,email:email,role:role,hire:hire||null,jt:jt,sch:sch,oldRole:e.role};
   if(role!=e.role){
     const n=empPunches(e.id);
     if(n>0){
@@ -309,7 +310,7 @@ async function applyEmpEdit(obj){
   if(window.__pcSaveEmp){await window.__pcSaveEmp(obj,msg);return}
   const e=EM(obj.id);if(!e)return;
   if(obj.code)e.id=obj.code;
-  e.name=obj.name;e.email=obj.email;e.role=obj.role;e.hire=obj.hire;e.sch=obj.sch;
+  e.name=obj.name;e.email=obj.email;e.role=obj.role;e.hire=obj.hire;e.jt=obj.jt;e.sch=obj.sch;
   S.empEdit=null;S.empPending=null;render();
 }
 function askArchive(id){
@@ -330,7 +331,7 @@ function restoreEmp(id){return archiveEmp(id,1)}
 function archivedSection(){
   const a=E.filter(e=>!e.on).sort((a,b)=>String(a.id).localeCompare(String(b.id),undefined,{numeric:true}));
   if(!a.length)return '';
-  return `<h3>Deleted</h3><p class="note">These people are archived: they cannot sign in and they are out of the roster. Their schedule cells, punches and report figures are untouched. Restore brings the account and its access back.</p>${tbl(['ID','Name','Email','Role','Start date',''],a.map(e=>`<tr><td>${e.id}</td><td>${esc(e.name)}</td><td>${esc(e.email)}</td><td>${e.role}</td><td>${e.hire}</td><td><button class="btn g" onclick="restoreEmp('${e.id}')">Restore</button></td></tr>`).join(''))}`;
+  return `<h3>Deleted</h3><p class="note">These people are archived: they cannot sign in and they are out of the roster. Their schedule cells, punches and report figures are untouched. Restore brings the account and its access back.</p>${tbl(['ID','Name','Email','Role','Start date',''],a.map(e=>`<tr><td>${e.id}</td><td>${esc(e.name)}${e.jt?`<div class="note">${esc(e.jt)}</div>`:''}</td><td>${esc(e.email)}</td><td>${e.role}</td><td>${e.hire}</td><td><button class="btn g" onclick="restoreEmp('${e.id}')">Restore</button></td></tr>`).join(''))}`;
 }
 {const _s=V.settings;V.settings=()=>_s().replace("<div id='zslot'></div>",zoneCard())}
 // ---- in-app assistant ----
@@ -755,7 +756,7 @@ Object.assign(AR,{'Edit employee':'تعديل موظف','Status':'الحالة',
 'Punches on record':'البصمات المسجلة','Delete and keep their data':'حذف مع الاحتفاظ ببياناته'});
 
 
-Object.assign(AR,{'Code':'الكود','In schedule':'في الجدول',
+Object.assign(AR,{'Code':'الكود','In schedule':'في الجدول','Job title':'المسمى الوظيفي',
 'The code is this person\'s key in the roster and the schedule. Changing it renames them everywhere; their cells, punches and reports follow because those point at the person, not the code. Untick In schedule for someone who is on the books but never scheduled: they leave the schedule grid and stay in the roster and the reports. The email here is the roster contact; the sign-in address itself is held by the account service.':'الكود هو مفتاح هذا الشخص في القائمة والجدول. تغييره يعيد تسميته في كل مكان؛ خاناته وبصماته وتقاريره تتبعه لأنها تشير إلى الشخص لا إلى الكود. أزل علامة «في الجدول» لمن هو على الدفاتر ولا يُجدول أبداً: يخرج من جدول الورديات ويبقى في القائمة والتقارير. البريد هنا هو بريد القائمة؛ بريد تسجيل الدخول نفسه محفوظ في خدمة الحسابات.',
 'Use 1 to 8 letters or digits for the code.':'استخدم من 1 إلى 8 حروف أو أرقام للكود.','This code is already used by another employee.':'هذا الكود مستخدم بالفعل لموظف آخر.'});
 
