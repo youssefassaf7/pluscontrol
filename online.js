@@ -353,7 +353,8 @@
   function paintNotes() {
     var b = document.getElementById('pc-notes-btn'); if (!b) return;
     var n = NOTES.filter(function (x) { return !x.read_at; }).length;
-    b.textContent = n ? 'Notifications (' + n + ')' : 'Notifications';
+    var ar = window.S && S.lang == 'ar';
+    b.textContent = ar ? (n ? 'الإشعارات (' + n + ')' : 'الإشعارات') : (n ? 'Notifications (' + n + ')' : 'Notifications');
     b.style.fontWeight = n ? '700' : '';
     try {
       if (n && navigator.setAppBadge) navigator.setAppBadge(n);
@@ -375,7 +376,7 @@
     var rows = NOTES.map(function (n) {
       return '<div style="padding:8px 0;border-bottom:1px solid var(--bd)"><b>' + esc(n.title) + '</b><div class="note">' + esc(n.body || '') + '</div><div class="note">' + new Date(n.created_at).toLocaleString() + '</div></div>';
     }).join('') || '<p class="note">No notifications.</p>';
-    pcModal('<b>Notifications</b>' + rows + pushButtonHtml() + '<div class="bar"><button class="btn" onclick="pcModalClose()">Close</button></div>');
+    pcModal('<b>'+(window.S&&S.lang=='ar'?'الإشعارات':'Notifications')+'</b>' + rows + pushButtonHtml() + '<div class="bar"><button class="btn" onclick="pcModalClose()">Close</button></div>');
     pushDiag();
     var unread = NOTES.filter(function (n) { return !n.read_at; }).map(function (n) { return n.id; });
     if (unread.length) sb.from('notifications').update({ read_at: new Date().toISOString() }).in('id', unread).then(function () { loadNotes(true); });
@@ -408,7 +409,7 @@
     var key = (window.PC_CONFIG && window.PC_CONFIG.vapidPublicKey) || '';
     if (!key) { alert('Push key missing from config.js'); return; }
     Notification.requestPermission().then(function (perm) {
-      if (perm !== 'granted') { alert('Notifications were not allowed on this device.'); return; }
+      if (perm !== 'granted') { alert(window.S&&S.lang=='ar'?'الإشعارات غير مسموح بها على هذا الجهاز.':'Notifications were not allowed on this device.'); return; }
       return navigator.serviceWorker.ready.then(function (reg) {
         return reg.pushManager.getSubscription().then(function (ex) {
           return ex || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(key) });
@@ -421,7 +422,7 @@
         }, { onConflict: 'endpoint' });
       }).then(function (r) {
         if (r && r.error) throw r.error;
-        alert('Notifications are on for this device.');
+        alert(window.S&&S.lang=='ar'?'الإشعارات مفعّلة على هذا الجهاز.':'Notifications are on for this device.');
         if (window.__pcShowNotes) window.__pcShowNotes();
       });
     }).catch(function (e) { alert('Could not enable notifications: ' + ((e && e.message) || e)); });
