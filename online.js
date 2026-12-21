@@ -46,15 +46,22 @@
     O.uuid = {}; O.code = {};
     return rows.map(function (r) {
       O.uuid[r.code] = r.id; O.code[r.id] = r.code;
-      return { id: r.code, name: r.name, email: r.email || '', role: cap(r.role), rate: +(r.salary || 0),
+      return { id: r.code, name: r.name, email: r.email || '', role: cap(r.role), _p: r.profile_id, rate: +(r.salary || 0),
         hire: r.hire_date, on: r.active ? 1 : 0, wst: r.wst || 'Old', cov: r.coverage || '', ph: '', _u: r.id };
     });
   }
   function mapState(d) {
     var emps = mapEmployees(d.employees);
     var cfg = Object.assign({}, CFG, d.tenant && d.tenant.settings ? d.tenant.settings : {});
-    var sh = {}, kind = {};
-    d.shifts.forEach(function (s) { kind[s.code] = s.kind; if (s.kind === 'work') sh[s.code] = [HM(s.start_t), HM(s.end_t)]; });
+    var sh = {}, kind = {}, shl = [], lt = {}, no = {};
+    var LCOL = { AL: '#b7791f', SL: '#2b8a6e', CL: '#2a7f9e', UL: '#8a5a44', ML: '#c2417c', MG: '#d946a8', BL: '#475569', PH: '#0f766e' };
+    d.shifts.forEach(function (s) {
+      kind[s.code] = s.kind;
+      if (s.kind === 'work') { sh[s.code] = [HM(s.start_t), HM(s.end_t)]; shl.push(s.code); }
+      else if (s.kind === 'leave') { lt[s.code] = [s.label || s.code, LCOL[s.code] || '#475569']; }
+      else { no[s.code] = s.label || s.code; }
+    });
+    shl.sort();
     O.weeks = {}; d.weeks.forEach(function (w) { O.weeks[w.week_start] = w.status; });
 
     var R = [], ROS = {}, ri = 0;
@@ -63,7 +70,7 @@
       if (!eid) return;
       if (st === 'published') {
         var leave = kind[c.code] === 'leave';
-        R.push({ i: ri++, date: c.day, eid: eid, code: kind[c.code] === 'work' ? c.code : 'OFF', lt: leave ? c.code : null, sp: 0, ep: 0, notes: '', leave: 0 });
+        R.push({ i: ri++, date: c.day, eid: eid, code: (kind[c.code] === 'work' || kind[c.code] === 'off') ? c.code : 'OFF', lt: leave ? c.code : null, sp: 0, ep: 0, notes: '', leave: 0 });
       } else {
         var w = ROS[ws] = ROS[ws] || { cells: {}, pub: false, lock: st === 'saved', dirty: false };
         (w.cells[eid] = w.cells[eid] || {})[c.day] = c.code;
@@ -85,7 +92,7 @@
     var ZONE = z ? { name: z.name, lat: z.lat, lng: z.lng, r: z.radius_m } : { name: '', lat: 30.0444, lng: 31.2357, r: 150 };
     var ADJ = {};
     (d.adj || []).forEach(function (a) { var c = O.code[a.employee_id]; if (c) ADJ[c + a.period_from + a.period_to] = +a.amount; });
-    return { E: emps, R: R, F: F, LV: LV, PM: PM, XR: XR, SW: SW, ROS: ROS, ZONE: ZONE, CFG: cfg, SH: Object.keys(sh).length ? sh : SH, ADJ: ADJ };
+    return { E: emps, R: R, F: F, LV: LV, PM: PM, XR: XR, SW: SW, ROS: ROS, ZONE: ZONE, CFG: cfg, SH: Object.keys(sh).length ? sh : SH, SHL: shl.length ? shl : SHL, LT: Object.keys(lt).length ? lt : LT, NO: Object.keys(no).length ? no : NO, ADJ: ADJ };
   }
 
   // leave marking + permissions are derived client-side exactly like the demo does
@@ -115,7 +122,7 @@
   }
 
   function install(st) {
-    E = st.E; R = st.R; F = st.F; LV = st.LV; PM = st.PM; XR = st.XR; SW = st.SW; ROS = st.ROS; ZONE = st.ZONE; CFG = st.CFG; SH = st.SH; ADJ = st.ADJ;
+    E = st.E; R = st.R; F = st.F; LV = st.LV; PM = st.PM; XR = st.XR; SW = st.SW; ROS = st.ROS; ZONE = st.ZONE; CFG = st.CFG; SH = st.SH; SHL = st.SHL; LT = st.LT; NO = st.NO; ADJ = st.ADJ;
     derive(); reFE(); takeSnap();
   }
 
@@ -204,7 +211,7 @@
       if (a[0].error) throw a[0].error; if (a[1].error) throw a[1].error;
       TEN.length = 0;
       a[0].data.forEach(function (t) {
-        var ems = a[1].data.filter(function (e) { return e.tenant_id === t.id; }).map(function (r) { return { id: r.code, name: r.name, email: r.email || '', role: cap(r.role), rate: +r.salary, hire: r.hire_date, on: r.active ? 1 : 0, ph: '', _u: r.id }; });
+        var ems = a[1].data.filter(function (e) { return e.tenant_id === t.id; }).map(function (r) { return { id: r.code, name: r.name, email: r.email || '', role: cap(r.role), _p: r.profile_id, rate: +r.salary, hire: r.hire_date, on: r.active ? 1 : 0, ph: '', _u: r.id }; });
         TEN.push({ id: t.id, name: t.name, start: t.contract_start, end: t.contract_end, active: t.status === 'active',
           d: { E: ems, R: [], F: [], LV: [], PM: [], XR: [], SW: [], ROS: {}, ZONE: (typeof ZONE0 !== 'undefined' ? ZONE0 : ZONE), CFG: Object.assign({}, CFG, t.settings || {}), SH: SH, ADJ: {} } });
       });
@@ -221,7 +228,10 @@
     busy(true);
     return sb.auth.signInWithPassword({ email: em, password: pw }).then(function (r) {
       if (r.error) { S.lerr = 1; render(); return; }
-      return api.status().then(afterAuth);
+      return api.status().then(function (st) {
+        if (PWD0 && pw === PWD0 && st && st.role !== 'owner') { forceChange_(st); return; }
+        return afterAuth(st);
+      });
     }).catch(function (e) { fail(e); }).then(function () { busy(false); });
   };
 
@@ -334,6 +344,96 @@
       else if (O.in && S.user) diffSync();
     } catch (e) { console.error(e); }
     return r;
+  };
+
+  // ---------- shift code management (manager only) ---------------------------
+  function isoOf_(d) { var p = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
+  function plusDays_(iso, n) { var q = iso.split('-'); var d = new Date(+q[0], +q[1] - 1, +q[2] + n); return isoOf_(d); }
+  function publishedDays_() {
+    var pub = Object.keys(O.weeks).filter(function (w) { return O.weeks[w] === 'published'; }).sort();
+    var set = {};
+    pub.forEach(function (w) { for (var i = 0; i < 7; i++) set[plusDays_(w, i)] = 1; });
+    return { set: set };
+  }
+  window.__pcAddCode = function (obj, msg) {
+    if (!O.in || !isM()) return Promise.resolve();
+    busy(true);
+    var row = { tenant_id: O.st.tenant_id, code: obj.code, kind: obj.kind, label: obj.label,
+      start_t: obj.start ? obj.start + ':00' : null, end_t: obj.end ? obj.end + ':00' : null, paid: true, color: null };
+    return sb.from('shift_codes').insert(row).then(function (r) {
+      if (r.error) throw r.error;
+      if (msg) msg.textContent = 'Added.';
+      return refresh();
+    }).catch(function (e) { if (msg) msg.textContent = (e && e.message) || String(e); })
+      .then(function () { busy(false); });
+  };
+  window.__pcDelCode = function (code) {
+    if (!O.in || !isM()) return Promise.resolve();
+    busy(true);
+    var pd = publishedDays_();
+    return sb.from('schedule_cells').select('day').eq('code', code).limit(5000).then(function (r) {
+      if (r.error) throw r.error;
+      var used = (r.data || []).filter(function (c) { return pd.set[c.day]; });
+      if (used.length) { toast('This code is used in a published week, so it cannot be deleted.', true); return null; }
+      return sb.from('shift_codes').delete().eq('code', code).then(function (d) {
+        if (d.error) throw d.error;
+        toast(S.lang === 'ar' ? 'تم الحذف' : 'Deleted');
+        return refresh();
+      });
+    }).catch(function (e) { fail(e); }).then(function () { busy(false); });
+  };
+
+  // ---------- passwords -------------------------------------------------------
+  var PWD0 = 'Doctoorum@1';
+  function forceChange_(st) {
+    var el = document.createElement('div');
+    el.id = 'pc-fc';
+    el.style.cssText = 'position:fixed;inset:0;z-index:99998;background:rgba(43,10,22,.94);display:flex;align-items:center;justify-content:center;padding:16px';
+    el.innerHTML = '<div style="background:#fff;border-radius:14px;max-width:380px;width:100%;padding:20px;font:14px system-ui;color:#222">' +
+      '<h3 style="margin:0 0 8px">Set a new password</h3>' +
+      '<p style="margin:0 0 12px;color:#555">You are still on the shared first password. Choose your own password to continue.</p>' +
+      '<input id="fc1" type="password" placeholder="New password (min 8 characters)" style="width:100%;padding:10px;margin-bottom:8px;box-sizing:border-box">' +
+      '<input id="fc2" type="password" placeholder="Confirm new password" style="width:100%;padding:10px;margin-bottom:8px;box-sizing:border-box">' +
+      '<p id="fcm" style="color:#9b1c1c;margin:0 0 8px"></p>' +
+      '<button id="fcb" style="width:100%;padding:10px;background:#8A1538;color:#fff;border:0;border-radius:8px">Save and continue</button>' +
+      '</div>';
+    document.body.appendChild(el);
+    document.getElementById('fcb').onclick = function () {
+      var a = document.getElementById('fc1').value, b = document.getElementById('fc2').value, m = document.getElementById('fcm');
+      if (a.length < 8 || a !== b) { m.textContent = 'New passwords must match and have at least 8 characters.'; return; }
+      busy(true);
+      sb.auth.updateUser({ password: a }).then(function (r) {
+        if (r.error) throw r.error;
+        if (el.parentNode) el.parentNode.removeChild(el);
+        busy(false);
+        return afterAuth(st);
+      }).catch(function (e) { m.textContent = (e && e.message) || String(e); busy(false); });
+    };
+  }
+  window.chgPw = function () {
+    var m = document.getElementById('pmsg');
+    if (!m) return;
+    var g = function (id) { var x = document.getElementById(id); return x ? x.value : ''; };
+    var cur = g('cp'), a = g('np'), b = g('np2');
+    if (a.length < 8 || a !== b) { m.textContent = 'New passwords must match and have at least 8 characters.'; return; }
+    busy(true);
+    sb.auth.signInWithPassword({ email: (S.user && S.user.email) || '', password: cur }).then(function (r) {
+      if (r.error) { m.textContent = 'Current password is incorrect.'; return null; }
+      return sb.auth.updateUser({ password: a }).then(function (u) {
+        if (u.error) throw u.error;
+        m.textContent = 'Password changed.';
+      });
+    }).catch(function (e) { m.textContent = (e && e.message) || String(e); }).then(function () { busy(false); });
+  };
+  window.setPw = function (id) {
+    if (!O.in || !isM()) return;
+    var e = E.find(function (x) { return x.id == id; });
+    var m = document.getElementById('rm' + id);
+    if (!e || !e._p) { if (m) m.textContent = 'This employee has no login account.'; return; }
+    busy(true);
+    api.fn({ action: 'reset_password', user_id: e._p, password: PWD0 }).then(function () {
+      if (m) m.textContent = 'Reset to the shared password.';
+    }).catch(function (er) { if (m) m.textContent = (er && er.message) || String(er); }).then(function () { busy(false); });
   };
 
   // ---------- keep the session across reloads ---------------------------------------
