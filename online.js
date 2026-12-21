@@ -374,7 +374,7 @@
       return '<div style="padding:8px 0;border-bottom:1px solid var(--bd)"><b>' + esc(n.title) + '</b><div class="note">' + esc(n.body || '') + '</div><div class="note">' + new Date(n.created_at).toLocaleString() + '</div></div>';
     }).join('') || '<p class="note">No notifications.</p>';
     pcModal('<b>Notifications</b>' + rows + pushButtonHtml() + '<div class="bar"><button class="btn" onclick="pcModalClose()">Close</button></div>');
-    pushStatus();
+    pushDiag();
     var unread = NOTES.filter(function (n) { return !n.read_at; }).map(function (n) { return n.id; });
     if (unread.length) sb.from('notifications').update({ read_at: new Date().toISOString() }).in('id', unread).then(function () { loadNotes(true); });
   };
@@ -424,17 +424,29 @@
       });
     }).catch(function (e) { alert('Could not enable notifications: ' + ((e && e.message) || e)); });
   };
-  function pushStatus() {
-    if (!pushReady()) return;
+  function pushDiag() {
+    var box = document.getElementById('pc-pushbox'); if (!box) return;
+    var hasN = ('Notification' in window), hasP = ('PushManager' in window);
+    var bits = [
+      'Build ' + (window.PC_BUILD || 'unknown'),
+      (isStandalone() ? 'installed app' : 'browser tab'),
+      'notifications ' + (hasN ? 'yes' : 'no'),
+      'push ' + (hasP ? 'yes' : 'no'),
+      'permission ' + (hasN ? Notification.permission : 'n/a')
+    ];
+    var el = document.createElement('div');
+    el.className = 'note'; el.id = 'pc-pushdiag'; el.style.marginTop = '8px';
+    el.textContent = bits.join(' · ') + ' · subscription checking';
+    box.appendChild(el);
+    if (!hasN || !hasP) { el.textContent = bits.join(' · ') + ' · subscription unavailable'; return; }
     try {
       navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) {
-        var box = document.getElementById('pc-pushbox'); if (!box || !sub) return;
-        box.innerHTML = '<div class="note" style="margin-top:10px">Push is on for this device: new requests reach this phone even when the app is closed.</div>';
-      });
-    } catch (e) {}
+        el.textContent = bits.join(' · ') + ' · subscription ' + (sub ? 'active on this device' : 'none on this device');
+      }).catch(function () { el.textContent = bits.join(' · ') + ' · subscription error'; });
+    } catch (e) { el.textContent = bits.join(' · ') + ' · subscription error'; }
   }
   function pushButtonHtml() {
-    if (iosNeedsInstall()) {
+    if (!pushReady() && iosNeedsInstall()) {
       var msg = (S.lang === 'ar')
         ? 'على الآيفون: اضغط مشاركة ثم "إضافة إلى الشاشة الرئيسية"، وافتح التطبيق من الأيقونة لتفعيل الإشعارات (iOS 16.4 أو أحدث).'
         : 'On iPhone or iPad: tap Share, then "Add to Home Screen", open Plus Control from that icon, then enable notifications there. iOS needs the site on the Home Screen (iOS 16.4+).';
