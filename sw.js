@@ -1,8 +1,8 @@
 // Plus Control service worker: offline app shell + Web Push alerts for new requests.
-const V='pluscontrol-v4',SHELL=['./','index.html','manifest.json','icons/icon-192.png','icons/icon-512.png',
+const V='pluscontrol-v5',SHELL=['./','index.html','manifest.json','icons/icon-192.png','icons/icon-512.png',
 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js','https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js','https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js','https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>Promise.all(SHELL.map(u=>c.add(u).catch(()=>{})))).then(()=>self.skipWaiting()))});
-self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
+self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(function(k){return Promise.all(k.map(function(x){return x===V?null:caches.delete(x)}))}).then(function(){return self.clients.claim()}).then(function(){return self.clients.matchAll({type:'window'})}).then(function(cs){cs.forEach(function(c){try{c.postMessage({pcSw:'v5'})}catch(e){}})}))});
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET')return;
 if(u.hostname.endsWith('openstreetmap.org'))return;
 // Page loads and app code: always try the network first (bypassing Safari's HTTP cache), cache only as an offline fallback.
