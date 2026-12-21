@@ -1,0 +1,9 @@
+chime.mp3 - Plus Control new-request alert
+
+Source recording: "Cha Ching.wav" by CapsLok (Freesound), released CC0 1.0 public domain,
+mirrored at https://slapalert.com/sounds/cha-ching (free, no attribution required).
+
+Derived for this app: the cash-drawer rattle trimmed to 0.16 s, the register bell doubled
+into a two-strike "ka-ching" 170 ms apart, high shelf above 2.5 kHz, 0.80 s total, 128 kbps mono MP3.
+
+CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
