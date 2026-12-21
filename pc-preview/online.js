@@ -53,10 +53,11 @@
   function mapState(d) {
     var emps = mapEmployees(d.employees);
     var cfg = Object.assign({}, CFG, d.tenant && d.tenant.settings ? d.tenant.settings : {});
-    var sh = {}, kind = {}, shl = [], lt = {}, no = {}, scol = {};
+    var sh = {}, kind = {}, shl = [], lt = {}, no = {}, scol = {}, lbl = {};
     var LCOL = { AL: '#b7791f', SL: '#2b8a6e', CL: '#2a7f9e', UL: '#8a5a44', ML: '#c2417c', MG: '#d946a8', BL: '#475569', PH: '#0f766e' };
     d.shifts.forEach(function (s) {
       kind[s.code] = s.kind;
+      lbl[s.code] = s.label || s.code;
       if (s.color) scol[s.code] = s.color;
       if (s.kind === 'work') { sh[s.code] = [HM(s.start_t), HM(s.end_t)]; shl.push(s.code); }
       else if (s.kind === 'leave') { lt[s.code] = [s.label || s.code, s.color || LCOL[s.code] || '#475569']; }
@@ -93,7 +94,7 @@
     var ZONE = z ? { name: z.name, lat: z.lat, lng: z.lng, r: z.radius_m } : { name: '', lat: 30.0444, lng: 31.2357, r: 150 };
     var ADJ = {};
     (d.adj || []).forEach(function (a) { var c = O.code[a.employee_id]; if (c) ADJ[c + a.period_from + a.period_to] = +a.amount; });
-    return { E: emps, R: R, F: F, LV: LV, PM: PM, XR: XR, SW: SW, ROS: ROS, ZONE: ZONE, CFG: cfg, SH: sh, SHL: shl, LT: lt, NO: no, SCOL: scol, ADJ: ADJ };
+    return { E: emps, R: R, F: F, LV: LV, PM: PM, XR: XR, SW: SW, ROS: ROS, ZONE: ZONE, CFG: cfg, SH: sh, SHL: shl, LT: lt, NO: no, SCOL: scol, SLBL: lbl, ADJ: ADJ };
   }
 
   // leave marking + permissions are derived client-side exactly like the demo does
@@ -123,7 +124,7 @@
   }
 
   function install(st) {
-    E = st.E; R = st.R; F = st.F; LV = st.LV; PM = st.PM; XR = st.XR; SW = st.SW; ROS = st.ROS; ZONE = st.ZONE; CFG = st.CFG; SH = st.SH; SHL = st.SHL; LT = st.LT; NO = st.NO; SCOL = st.SCOL || {}; ADJ = st.ADJ;
+    E = st.E; R = st.R; F = st.F; LV = st.LV; PM = st.PM; XR = st.XR; SW = st.SW; ROS = st.ROS; ZONE = st.ZONE; CFG = st.CFG; SH = st.SH; SHL = st.SHL; LT = st.LT; NO = st.NO; SCOL = st.SCOL || {}; SLBL = st.SLBL || {}; ADJ = st.ADJ;
     derive(); reFE(); takeSnap();
   }
 
