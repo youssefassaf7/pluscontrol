@@ -1,14 +1,13 @@
 // Plus Control service worker: offline app shell + Web Push alerts for new requests.
-const V='pluscontrol-v5',SHELL=['./','index.html','manifest.json','icons/icon-192.png','icons/icon-512.png',
+const V='pluscontrol-v6',SHELL=['./','index.html','manifest.json','icons/icon-192.png','icons/icon-512.png',
 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js','https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js','https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js','https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>Promise.all(SHELL.map(u=>c.add(u).catch(()=>{})))).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(function(k){return Promise.all(k.map(function(x){return x===V?null:caches.delete(x)}))}).then(function(){return self.clients.claim()}).then(function(){return self.clients.matchAll({type:'window'})}).then(function(cs){cs.forEach(function(c){try{c.postMessage({pcSw:'v5'})}catch(e){}})}))});
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET')return;
+// Navigations (the HTML) are never intercepted: the browser always goes to the network, so a new deploy is picked up on the next open.
+if(e.request.mode==='navigate'||(e.request.destination==='document'))return;
 if(u.hostname.endsWith('openstreetmap.org'))return;
-// Page loads and app code: always try the network first (bypassing Safari's HTTP cache), cache only as an offline fallback.
-const nav=e.request.mode==='navigate'||u.pathname.endsWith('/')||/\.(html|js|json)$/.test(u.pathname);
-if(nav){e.respondWith(fetch(e.request,{cache:'no-store'}).then(r=>{if(r.ok&&u.origin===location.origin){const cp=r.clone();caches.open(V).then(c=>c.put(e.request,cp))}return r}).catch(()=>caches.match(e.request,{ignoreSearch:true}).then(m=>m||caches.match('index.html'))));return}
-e.respondWith(fetch(e.request).then(r=>{if(r.ok&&(u.origin===location.origin||u.hostname==='cdn.jsdelivr.net')){const cp=r.clone();caches.open(V).then(c=>c.put(e.request,cp))}return r}).catch(()=>caches.match(e.request).then(m=>m||caches.match('index.html'))))});
+e.respondWith(fetch(e.request).then(r=>{if(r.ok&&(u.origin===location.origin||u.hostname==='cdn.jsdelivr.net')){const cp=r.clone();caches.open(V).then(c=>c.put(e.request,cp))}return r}).catch(()=>caches.match(e.request)))})
 
 // --- Web Push: show the alert even when the site is closed ---
 self.addEventListener('push',e=>{
