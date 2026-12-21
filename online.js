@@ -85,11 +85,11 @@
         ed: p.edited ? { by: 'Manager', at: '', was: 'Edited' } : null, _id: p.id };
     }).filter(function (p) { return p.eid; });
     var by = function (x) { return x || ''; };
-    var LV = d.leave.map(function (l) { return { id: l.ref, eid: O.code[l.employee_id], from: l.from_date, to: l.to_date, days: l.days, reason: l.reason || '', st: l.status, by: by(l.decided_by), _u: l.id }; });
-    var PM = d.perm.map(function (p) { return { id: p.ref, date: p.work_date, eid: O.code[p.employee_id], type: p.kind, min: p.minutes, reason: p.reason || '', st: p.status, by: by(p.decided_by), _u: p.id }; });
-    var XR = d.extra.map(function (x) { return { id: x.ref, eid: O.code[x.employee_id], date: x.work_date, type: x.kind, hours: +x.hours, reason: x.reason || '', st: x.status, by: by(x.decided_by), _u: x.id }; });
+    var LV = d.leave.map(function (l) { return { id: l.ref, eid: O.code[l.employee_id], from: l.from_date, to: l.to_date, days: l.days, ltype: l.leave_type || '', lsub: l.leave_subtype || '', daysText: l.days_text || '', reason: l.reason || '', file: l.file_path || '', fname: l.file_name || '', st: l.status, by: by(l.decided_by), _u: l.id }; });
+    var PM = d.perm.map(function (p) { return { id: p.ref, date: p.work_date, eid: O.code[p.employee_id], type: p.kind, min: p.minutes, reason: p.reason || '', from_time: p.from_time || '', to_time: p.to_time || '', to_date: p.to_date || '', st: p.status, by: by(p.decided_by), _u: p.id }; });
+    var XR = d.extra.map(function (x) { return { id: x.ref, eid: O.code[x.employee_id], date: x.work_date, type: x.kind, hours: +x.hours, reason: x.reason || '', from_time: x.from_time || '', to_time: x.to_time || '', to_date: x.to_date || '', st: x.status, by: by(x.decided_by), _u: x.id }; });
     var SW = d.swaps.map(function (s) { return { id: s.ref, eid: O.code[s.employee_id], date: s.day, with: O.code[s.with_id], wdate: s.with_day, reason: s.reason || '', st: s.status, by: by(s.decided_by), _u: s.id }; });
-    var SV = (d.service || []).map(function (s) { return { id: s.ref, eid: O.code[s.employee_id], k: s.kind, date: s.work_date, end: s.end_date || s.work_date, item: s.item || '', reason: s.reason || '', st: s.status, by: by(s.decided_by), _u: s.id }; });
+    var SV = (d.service || []).map(function (s) { return { id: s.ref, eid: O.code[s.employee_id], k: s.kind, date: s.work_date, end: s.end_date || s.work_date, item: s.item || '', qty: s.quantity, itype: s.item_type || '', price: s.price, file: s.file_path || '', fname: s.file_name || '', reason: s.reason || '', st: s.status, by: by(s.decided_by), _u: s.id }; });
     var z = (d.zones || [])[0];
     O.zoneId = z ? z.id : null;
     var ZONE = z ? { name: z.name, lat: z.lat, lng: z.lng, r: z.radius_m } : { name: '', lat: 30.0444, lng: 31.2357, r: 150 };
@@ -304,13 +304,13 @@
   }
   function lastOf(arr, ctxLen) { return arr.length > ctxLen ? arr[arr.length - 1] : null; }
 
-  wrapAfter('addLeave', { before: function () { return LV.length; }, run: function (n) { var l = lastOf(LV, n); return l && api.requestLeave(S.user._u, l.from, l.to, l.reason); } });
-  wrapAfter('addXR', { before: function () { return XR.length; }, run: function (n) { var x = lastOf(XR, n); return x && api.requestExtra(S.user._u, x.date, x.type, x.hours, x.reason); } });
-  wrapAfter('addPerm', { before: function () { return PM.length; }, run: function (n) { var p = lastOf(PM, n); return p && api.requestPermission(S.user._u, p.date, p.type, p.min, p.reason); } });
+  wrapAfter('addLeave', { before: function () { return LV.length; }, run: function (n) { var l = lastOf(LV, n); return l && api.requestLeave(S.user._u, l.from, l.to, l.days, l.reason, { leave_type: l.ltype || null, leave_subtype: l.lsub || null, days_text: l.daysText || null, file_path: l.file || null, file_name: l.fname || null }); } });
+  wrapAfter('addXR', { before: function () { return XR.length; }, run: function (n) { var x = lastOf(XR, n); return x && api.requestExtra(S.user._u, x.date, x.type, x.hours, x.reason, { from_time: x.from_time || null, to_time: x.to_time || null, to_date: x.to_date || null }); } });
+  wrapAfter('addPerm', { before: function () { return PM.length; }, run: function (n) { var p = lastOf(PM, n); return p && api.requestPermission(S.user._u, p.date, p.type, p.min, p.reason, { from_time: p.from_time || null, to_time: p.to_time || null, to_date: p.to_date || null }); } });
   wrapAfter('addSW', { before: function () { return SW.length; }, run: function (n) { var s = lastOf(SW, n); return s && api.requestSwap(S.user._u, O.uuid[s.with], s.date, s.wdate, s.reason); } });
   wrapAfter('decideLv', { run: function (_, a) { var l = LV.find(function (x) { return x.id == a[0]; }); return l && l._u && api.decide('leave', l._u, a[1]); } });
   wrapAfter('decideXR', { run: function (_, a) { var x = XR.find(function (v) { return v.id == a[0]; }); return x && x._u && api.decide('extra', x._u, a[1]); } });
-  wrapAfter('addSV', { before: function () { return SV.length; }, run: function (n) { var s = lastOf(SV, n); return s && api.requestService(S.user._u, s.k, s.date, s.end, s.item, s.reason); } });
+  wrapAfter('addSV', { before: function () { return SV.length; }, run: function (n) { var s = lastOf(SV, n); return s && api.requestService(S.user._u, s.k, s.date, s.end, s.item, s.reason, { quantity: s.qty || null, item_type: s.itype || null, price: (s.price === '' || s.price === undefined) ? null : s.price, file_path: s.file || null, file_name: s.fname || null }); } });
   wrapAfter('decideSV', { run: function (_, a) { var s = SV.find(function (v) { return v.id == a[0]; }); return s && s._u && api.decide('service', s._u, a[1]); } });
   wrapAfter('decide', { run: function (_, a) { var p = PM.find(function (v) { return v.id == a[0]; }); return p && p._u && api.decide('permission', p._u, a[1]); } });
   wrapAfter('decideSW', { run: function (_, a) {
@@ -332,6 +332,18 @@
     var ws = RW, payload = weekPayload(ws);
     _pub.apply(this, arguments);
     if (O.in && isM()) act(sb.rpc('save_week', { p_week: ws, p_status: 'published', p_cells: payload }));
+  };
+
+
+  // ---------- request attachments ----------
+  window.__pcUploadRequestFile = function (kind, file) {
+    if (!O.in || !O.st) return Promise.reject(new Error('not signed in'));
+    var safe = String(file.name || 'file').replace(/[^\w.\-]+/g, '_');
+    var path = O.st.tenant_id + '/' + O.st.employee_id + '/' + Date.now() + '-' + safe;
+    return sb.storage.from('request-files').upload(path, file, { upsert: false }).then(function (r) { if (r.error) throw r.error; return path; });
+  };
+  window.__pcOpenRequestFile = function (path) {
+    return sb.storage.from('request-files').createSignedUrl(path, 3600).then(function (r) { if (r.error) throw r.error; return r.data && r.data.signedUrl; });
   };
 
   // punching: the server decides (zone, time, face flag). The app's local push is reconciled by the refresh.

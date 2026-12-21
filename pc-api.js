@@ -46,16 +46,16 @@
         ok(await sb.storage.from('punch-photos').upload(path, blob, { contentType: 'image/jpeg', upsert: false }));
         return path;
       },
-      requestLeave: async (employeeId, from, to, reason) =>
-        ok(await T('leave_requests').insert({ employee_id: employeeId, from_date: from, to_date: to, days: 1, reason }).select().single()),
-      requestExtra: async (employeeId, date, kind, hours, reason) =>
-        ok(await T('extra_requests').insert({ employee_id: employeeId, work_date: date, kind, hours, reason }).select().single()),
-      requestPermission: async (employeeId, date, kind, minutes, reason) =>
-        ok(await T('permission_requests').insert({ employee_id: employeeId, work_date: date, kind, minutes, reason }).select().single()),
+      requestLeave: async (employeeId, from, to, days, reason, extra) =>
+        ok(await T('leave_requests').insert(Object.assign({ employee_id: employeeId, from_date: from, to_date: to, days: days || 1, reason }, extra || {})).select().single()),
+      requestExtra: async (employeeId, date, kind, hours, reason, extra) =>
+        ok(await T('extra_requests').insert(Object.assign({ employee_id: employeeId, work_date: date, kind, hours, reason }, extra || {})).select().single()),
+      requestPermission: async (employeeId, date, kind, minutes, reason, extra) =>
+        ok(await T('permission_requests').insert(Object.assign({ employee_id: employeeId, work_date: date, kind, minutes, reason }, extra || {})).select().single()),
       requestSwap: async (employeeId, withId, day, withDay, reason) =>
         ok(await T('swap_requests').insert({ employee_id: employeeId, with_id: withId, day, with_day: withDay, reason }).select().single()),
-      requestService: async (employeeId, kind, date, endDate, item, reason) =>
-        ok(await T('service_requests').insert({ employee_id: employeeId, kind, work_date: date, end_date: endDate || null, item: item || null, reason: reason || null }).select().single()),
+      requestService: async (employeeId, kind, date, endDate, item, reason, extra) =>
+        ok(await T('service_requests').insert(Object.assign({ employee_id: employeeId, kind, work_date: date, end_date: endDate || null, item: item || null, reason: reason || null }, extra || {})).select().single()),
       decide: async (kind, id, decision) => ok(await sb.rpc('decide', { p_kind: kind, p_id: id, p_decision: decision })), // kind: leave|extra|permission|swap
       respondSwap: async (id, accept) => ok(await sb.rpc('respond_swap', { p_id: id, p_accept: accept })),
       updateSettings: async (patch) => ok(await sb.rpc('update_settings', { p_settings: patch })),
