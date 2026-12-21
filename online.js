@@ -374,6 +374,21 @@
     if (unread.length) sb.from('notifications').update({ read_at: new Date().toISOString() }).in('id', unread).then(function () { loadNotes(true); });
   };
 
+
+  // ---------- live notifications: chime + counts while the app is open ----------
+  var noteCh = null;
+  function playChime() {
+    try { var a = document.getElementById('pc-chime'); if (a) { a.currentTime = 0; var pr = a.play(); if (pr && pr.catch) pr.catch(function () {}); window.__pcChimeAt = Date.now(); } } catch (e) {}
+  }
+  function subscribeNotes() {
+    if (!O.in || noteCh) return;
+    try {
+      noteCh = sb.channel('pc-notif').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications' }, function () {
+        playChime(); loadNotes(true); try { render(); } catch (e) {}
+      }).subscribe();
+    } catch (e) {}
+  }
+
   // ---------- request attachments ----------
   window.__pcUploadRequestFile = function (kind, file) {
     if (!O.in || !O.st) return Promise.reject(new Error('not signed in'));
@@ -406,7 +421,7 @@
     var r = _render.apply(this, arguments);
     try {
       if (O.in && !S.user && !S.lock) { O.in = false; sb.auth.signOut(); }
-      else if (O.in && S.user) { diffSync(); loadNotes(false); }
+      else if (O.in && S.user) { diffSync(); loadNotes(false); subscribeNotes(); }
       paintNotes();
     } catch (e) { console.error(e); }
     return r;
