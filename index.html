@@ -859,33 +859,33 @@ function submitReq(k){
   const i=lvInfo(U()),av=i.ent-i.used-i.pend;
   if(ty==tt('Annual')||ty=='Annual'){if(d>av){S.err='Not enough balance. You have '+av+' day(s) available and this request needs '+d+'.';return render()}}
   const fl=REQ_FILE.leave||{};
-  LV.push({id:'LV-'+String(LV.length+1).padStart(3,'0'),eid:U().id,from:f,to:t2,days:d,daysText:dtxt||String(d),ltype:ty,lsub:sub,reason:rs,file:fl.path||'',fname:fl.name||'',st:'Pending',by:''});
+  const _lv={id:'LV-'+String(LV.length+1).padStart(3,'0'),eid:U().id,from:f,to:t2,days:d,daysText:dtxt||String(d),ltype:ty,lsub:sub,reason:rs,file:fl.path||'',fname:fl.name||'',st:'Pending',by:''};LV.push(_lv);if(window.__pcSyncRequest)window.__pcSyncRequest('leave',_lv);
   REQ_FILE.leave=null;S.err='';return render();
  }
  if(k=='permission'){
   const fd=$('#rp_fd').value,ft=$('#rp_ft').value,td=$('#rp_td').value,ttm=$('#rp_tt').value,rs=$('#rp_reason').value;
   const mins=reqMin(ft,ttm)+(fd&&td&&td>fd?1440:0);
   if(!fd||!td||td<fd||!(mins>0)){S.err=tt('Choose the from and to time; the end must be after the start.');return render()}
-  PM.push({id:'PR-'+String(PM.length+1).padStart(3,'0'),date:fd,eid:U().id,type:(+ft.slice(0,2)<12?'Delayed Arrival':'Early Leave'),min:mins,reason:rs,from_time:ft,to_time:ttm,to_date:td,st:'Pending',by:''});
+  const _pm={id:'PR-'+String(PM.length+1).padStart(3,'0'),date:fd,eid:U().id,type:(+ft.slice(0,2)<12?'Delayed Arrival':'Early Leave'),min:mins,reason:rs,from_time:ft,to_time:ttm,to_date:td,st:'Pending',by:''};PM.push(_pm);if(window.__pcSyncRequest)window.__pcSyncRequest('permission',_pm);
   S.err='';return render();
  }
  if(k=='overtime'){
   const fd=$('#ro_fd').value,ft=$('#ro_ft').value,td=$('#ro_td').value,ttm=$('#ro_tt').value,rs=$('#ro_reason').value;
   const mins=reqMin(ft,ttm)+(fd&&td&&td>fd?1440:0);
   if(!fd||!td||td<fd||mins<30){S.err=tt('Choose the from and to time; overtime is at least half an hour.');return render()}
-  XR.push({id:'XR-'+String(XR.length+1).padStart(3,'0'),eid:U().id,date:fd,type:'Overtime',hours:Math.round(mins/6)/10,reason:rs,from_time:ft,to_time:ttm,to_date:td,st:'Pending',by:''});
+  const _xr={id:'XR-'+String(XR.length+1).padStart(3,'0'),eid:U().id,date:fd,type:'Overtime',hours:Math.round(mins/6)/10,reason:rs,from_time:ft,to_time:ttm,to_date:td,st:'Pending',by:''};XR.push(_xr);if(window.__pcSyncRequest)window.__pcSyncRequest('overtime',_xr);
   S.err='';return render();
  }
  if(k=='wfh'){
   const f=$('#rw_from').value,t2=$('#rw_to').value,rs=$('#rw_reason').value,fl=REQ_FILE.wfh||{};
   if(!f||!t2||t2<f){S.err=tt('Choose a valid date range.');return render()}
-  SV.push({id:'SR-'+String(SV.length+1).padStart(3,'0'),eid:U().id,k:'Work From Home',date:f,end:t2,item:'',reason:rs,file:fl.path||'',fname:fl.name||'',st:'Pending',by:''});
+  const _sw={id:'SR-'+String(SV.length+1).padStart(3,'0'),eid:U().id,k:'Work From Home',date:f,end:t2,item:'',reason:rs,file:fl.path||'',fname:fl.name||'',st:'Pending',by:''};SV.push(_sw);if(window.__pcSyncRequest)window.__pcSyncRequest('wfh',_sw);
   REQ_FILE.wfh=null;S.err='';return render();
  }
  if(k=='equipment'){
   const item=String($('#re_item').value||'').trim(),qty=+$('#re_qty').value||1,why=$('#re_why').value,ty=$('#re_type').value,price=$('#re_price').value;
   if(!item){S.err=tt('Name the equipment you need.');return render()}
-  SV.push({id:'SR-'+String(SV.length+1).padStart(3,'0'),eid:U().id,k:'Equipment',date:TODAY,end:TODAY,item:item,qty:qty,reason:why,itype:ty,price:price===''?null:+price,st:'Pending',by:''});
+  const _se={id:'SR-'+String(SV.length+1).padStart(3,'0'),eid:U().id,k:'Equipment',date:TODAY,end:TODAY,item:item,qty:qty,reason:why,itype:ty,price:price===''?null:+price,st:'Pending',by:''};SV.push(_se);if(window.__pcSyncRequest)window.__pcSyncRequest('equipment',_se);
   S.err='';return render();
  }
 }

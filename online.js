@@ -335,6 +335,18 @@
   };
 
 
+
+  // the request forms submit through this hook (one insert per submitted request)
+  window.__pcSyncRequest = function (kind, row) {
+    if (!O.in || !S.user) return;
+    var p = null;
+    if (kind === 'leave') p = api.requestLeave(S.user._u, row.from, row.to, row.days, row.reason, { leave_type: row.ltype || null, leave_subtype: row.lsub || null, days_text: row.daysText || null, file_path: row.file || null, file_name: row.fname || null });
+    else if (kind === 'permission') p = api.requestPermission(S.user._u, row.date, row.type, row.min, row.reason, { from_time: row.from_time || null, to_time: row.to_time || null, to_date: row.to_date || null });
+    else if (kind === 'overtime') p = api.requestExtra(S.user._u, row.date, row.type, row.hours, row.reason, { from_time: row.from_time || null, to_time: row.to_time || null, to_date: row.to_date || null });
+    else p = api.requestService(S.user._u, row.k, row.date, row.end, row.item, row.reason, { quantity: row.qty || null, item_type: row.itype || null, price: (row.price === '' || row.price === undefined) ? null : row.price, file_path: row.file || null, file_name: row.fname || null });
+    if (p) act(p);
+  };
+
   // ---------- request attachments ----------
   window.__pcUploadRequestFile = function (kind, file) {
     if (!O.in || !O.st) return Promise.reject(new Error('not signed in'));
