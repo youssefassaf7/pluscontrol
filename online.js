@@ -211,7 +211,7 @@
         S.lock = { name: st.company, end: st.contract_end, why: 'archived' };
         return sb.auth.signOut().then(function () { render(); });
       }
-      S.tid = 'ONLINE'; S.user = me; S.view = 'home'; S.lerr = 0; render();
+      S.tid = 'ONLINE'; S.user = me; S.view = (/[?&]open=requests/.test(location.search) ? 'requests' : 'home'); S.lerr = 0; render();
     });
   }
   function ownerTenants() {
@@ -369,16 +369,79 @@
     var rows = NOTES.map(function (n) {
       return '<div style="padding:8px 0;border-bottom:1px solid var(--bd)"><b>' + esc(n.title) + '</b><div class="note">' + esc(n.body || '') + '</div><div class="note">' + new Date(n.created_at).toLocaleString() + '</div></div>';
     }).join('') || '<p class="note">No notifications.</p>';
-    pcModal('<b>Notifications</b>' + rows + '<div class="bar"><button class="btn" onclick="pcModalClose()">Close</button></div>');
+    pcModal('<b>Notifications</b>' + rows + pushButtonHtml() + '<div class="bar"><button class="btn" onclick="pcModalClose()">Close</button></div>');
     var unread = NOTES.filter(function (n) { return !n.read_at; }).map(function (n) { return n.id; });
     if (unread.length) sb.from('notifications').update({ read_at: new Date().toISOString() }).in('id', unread).then(function () { loadNotes(true); });
   };
 
 
+  // ---------- Web Push: alerts that arrive with the site closed ----------
+  function b64ToU8(b64) {
+    var s = (b64 + '='.repeat((4 - b64.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/');
+    var raw = atob(s), a = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i++) a[i] = raw.charCodeAt(i);
+    return a;
+  }
+  function isIos() { return /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+  function isStandalone() { return (navigator.standalone === true) || !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches); }
+  function iosNeedsInstall() { return isIos() && !isStandalone(); }
+  function pushReady() { return ('serviceWorker' in navigator) && ('PushManager' in window) && ('Notification' in window); }
+  function pushNote() {
+    if (iosNeedsInstall()) return 'On iPhone or iPad: tap Share, then "Add to Home Screen", open Plus Control from that icon, and enable notifications there. iOS only allows notifications for sites added to the Home Screen (iOS 16.4 or later).';
+    if (!pushReady()) return 'Push is not supported in this browser.';
+    if (Notification.permission === 'denied') return 'Blocked: allow notifications for this site in your browser settings.';
+    return null;
+  }
+  window.__pcPushNote = pushNote;
+  window.__pcEnablePush = function () {
+    var warn = pushNote();
+    if (warn && Notification && Notification.permission === 'denied') { alert(warn); return; }
+    if (iosNeedsInstall()) { alert(pushNote()); return; }
+    if (!pushReady()) { alert(warn || 'Push is not supported in this browser.'); return; }
+    var key = (window.PC_CONFIG && window.PC_CONFIG.vapidPublicKey) || '';
+    if (!key) { alert('Push key missing from config.js'); return; }
+    Notification.requestPermission().then(function (perm) {
+      if (perm !== 'granted') { alert('Notifications were not allowed on this device.'); return; }
+      return navigator.serviceWorker.ready.then(function (reg) {
+        return reg.pushManager.getSubscription().then(function (ex) {
+          return ex || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(key) });
+        });
+      }).then(function (sub) {
+        var j = sub.toJSON();
+        return sb.from('push_subscriptions').upsert({
+          tenant_id: O.tenantId, profile_id: S.user._p, endpoint: j.endpoint,
+          p256dh: j.keys.p256dh, auth: j.keys.auth, ua: navigator.userAgent
+        }, { onConflict: 'endpoint' });
+      }).then(function (r) {
+        if (r && r.error) throw r.error;
+        alert('Notifications are on for this device.');
+        if (window.__pcShowNotes) window.__pcShowNotes();
+      });
+    }).catch(function (e) { alert('Could not enable notifications: ' + ((e && e.message) || e)); });
+  };
+  function pushButtonHtml() {
+    if (iosNeedsInstall()) {
+      var msg = (S.lang === 'ar')
+        ? 'على الآيفون: اضغط مشاركة ثم "إضافة إلى الشاشة الرئيسية"، وافتح التطبيق من الأيقونة لتفعيل الإشعارات (iOS 16.4 أو أحدث).'
+        : 'On iPhone or iPad: tap Share, then "Add to Home Screen", open Plus Control from that icon, then enable notifications there. iOS needs the site on the Home Screen (iOS 16.4+).';
+      return '<div style="margin-top:12px;padding:10px;border:1px solid var(--bd);border-radius:8px"><b>' + (S.lang === 'ar' ? 'خطوة واحدة على الآيفون' : 'One extra step on iPhone') + '</b><div class="note" style="margin-top:4px">' + msg + '</div></div>';
+    }
+    if (!pushReady() || Notification.permission === 'granted') return '';
+    var lbl = (S.lang === 'ar') ? 'تشغيل الإشعارات على هذا الجهاز' : 'Enable notifications on this device';
+    return '<div style="margin-top:12px"><button class="btn" onclick="__pcEnablePush()">' + lbl + '</button></div>';
+  }
+
   // ---------- live notifications: chime + counts while the app is open ----------
   var noteCh = null;
   function playChime() {
     try { var a = document.getElementById('pc-chime'); if (a) { a.currentTime = 0; var pr = a.play(); if (pr && pr.catch) pr.catch(function () {}); window.__pcChimeAt = Date.now(); } } catch (e) {}
+  }
+  function listenPushClicks() {
+    if (!('serviceWorker' in navigator) || window.__pcPushClickBound) return;
+    window.__pcPushClickBound = 1;
+    navigator.serviceWorker.addEventListener('message', function (e) {
+      if (e.data && e.data.open === 'requests') { try { go('requests'); } catch (x) {} }
+    });
   }
   function subscribeNotes() {
     if (!O.in || noteCh) return;
@@ -421,7 +484,7 @@
     var r = _render.apply(this, arguments);
     try {
       if (O.in && !S.user && !S.lock) { O.in = false; sb.auth.signOut(); }
-      else if (O.in && S.user) { diffSync(); loadNotes(false); subscribeNotes(); }
+      else if (O.in && S.user) { diffSync(); loadNotes(false); subscribeNotes(); listenPushClicks(); }
       paintNotes();
     } catch (e) { console.error(e); }
     return r;
