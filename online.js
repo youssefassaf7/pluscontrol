@@ -205,6 +205,11 @@
       install(data);
       var me = E.find(function (e) { return e._u === st.employee_id; });
       if (!me) throw new Error(S.lang === 'ar' ? 'حسابك غير مرتبط بموظف' : 'Your account is not linked to an employee record');
+      if (!me.on) {
+        O.in = false; S.user = null;
+        S.lock = { name: st.company, end: st.contract_end, why: 'archived' };
+        return sb.auth.signOut().then(function () { render(); });
+      }
       S.tid = 'ONLINE'; S.user = me; S.view = 'home'; S.lerr = 0; render();
     });
   }
@@ -275,7 +280,7 @@
     if (!n || !em) { S.eerr = tt('Enter a name and an email.'); return render(); }
     var code = 'E' + pad(Math.max(0, Math.max.apply(null, E.map(function (e) { return +e.id.slice(1) || 0; }))) + 1), pw = genPw(), role = low($('#nr').value);
     busy(true);
-    api.fn({ action: 'create_employee', email: em, password: pw, name: n, role: role, code: code, salary: +$('#ns').value || 0, hire_date: $('#nh').value || TODAY })
+    api.fn({ action: 'create_employee', email: em, password: pw, name: n, role: role, code: code, salary: ($('#ns') ? +$('#ns').value : 0) || 0, hire_date: $('#nh').value || TODAY })
       .then(function () { S.eerr = ''; S.tmp = { t: 'Account created', name: n, email: em, pw: pw }; return refresh(); })
       .catch(function (e) { S.eerr = e.message; render(); }).then(function () { busy(false); });
   };
@@ -382,6 +387,33 @@
         toast(S.lang === 'ar' ? 'تم الحذف' : 'Deleted');
         return refresh();
       });
+    }).catch(function (e) { fail(e); }).then(function () { busy(false); });
+  };
+
+  window.__pcSaveEmp = function (obj, msg) {
+    if (!O.in || !isM()) return Promise.resolve();
+    var e = E.find(function (x) { return x.id === obj.id; });
+    if (!e || !e._u) return Promise.resolve();
+    busy(true);
+    return sb.from('employees').update({ name: obj.name, email: obj.email, role: low(obj.role), hire_date: obj.hire }).eq('id', e._u).then(function (r) {
+      if (r.error) throw r.error;
+      if (e._p) return sb.from('profiles').update({ full_name: obj.name, role: low(obj.role) }).eq('id', e._p);
+      return null;
+    }).then(function (r2) {
+      if (r2 && r2.error) console.warn('profile update skipped:', r2.error.message);
+      S.empEdit = null; S.empPending = null;
+      toast(S.lang === 'ar' ? 'تم الحفظ' : 'Saved');
+      return refresh();
+    }).catch(function (err) { fail(err); if (msg) msg.textContent = (err && err.message) || String(err); })
+      .then(function () { busy(false); });
+  };
+  window.__pcSetEmpActive = function (uuid, active) {
+    if (!O.in || !isM() || !uuid) return Promise.resolve();
+    busy(true);
+    return sb.from('employees').update({ active: !!active }).eq('id', uuid).then(function (r) {
+      if (r.error) throw r.error;
+      toast(S.lang === 'ar' ? (active ? 'تمت الاستعادة' : 'تم الحذف') : (active ? 'Restored' : 'Deleted'));
+      return refresh();
     }).catch(function (e) { fail(e); }).then(function () { busy(false); });
   };
 
