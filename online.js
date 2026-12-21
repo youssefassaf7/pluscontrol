@@ -47,7 +47,7 @@
     return rows.map(function (r) {
       O.uuid[r.code] = r.id; O.code[r.id] = r.code;
       return { id: r.code, name: r.name, email: r.email || '', role: cap(r.role), _p: r.profile_id, rate: +(r.salary || 0),
-        hire: r.hire_date, on: r.active ? 1 : 0, wst: r.wst || 'Old', cov: r.coverage || '', ph: '', _u: r.id };
+        hire: r.hire_date, on: r.active ? 1 : 0, sch: r.in_schedule === false ? 0 : 1, wst: r.wst || 'Old', cov: r.coverage || '', ph: '', _u: r.id };
     });
   }
   function mapState(d) {
@@ -395,7 +395,9 @@
     var e = E.find(function (x) { return x.id === obj.id; });
     if (!e || !e._u) return Promise.resolve();
     busy(true);
-    return sb.from('employees').update({ name: obj.name, email: obj.email, role: low(obj.role), hire_date: obj.hire }).eq('id', e._u).then(function (r) {
+    var patch = { name: obj.name, email: obj.email, role: low(obj.role), hire_date: obj.hire, in_schedule: obj.sch !== 0 };
+    if (obj.code && obj.code !== e.id) patch.code = obj.code;
+    return sb.from('employees').update(patch).eq('id', e._u).then(function (r) {
       if (r.error) throw r.error;
       if (e._p) return sb.from('profiles').update({ full_name: obj.name, role: low(obj.role) }).eq('id', e._p);
       return null;
@@ -404,7 +406,13 @@
       S.empEdit = null; S.empPending = null;
       toast(S.lang === 'ar' ? 'تم الحفظ' : 'Saved');
       return refresh();
-    }).catch(function (err) { fail(err); if (msg) msg.textContent = (err && err.message) || String(err); })
+    }).catch(function (err) {
+      if (err && (err.code === '23505' || /duplicate key/i.test(err.message || ''))) {
+        if (msg) msg.textContent = S.lang === 'ar' ? 'هذا الكود مستخدم بالفعل لموظف آخر.' : 'This code is already used by another employee.';
+        return;
+      }
+      fail(err); if (msg) msg.textContent = (err && err.message) || String(err);
+    })
       .then(function () { busy(false); });
   };
   window.__pcSetEmpActive = function (uuid, active) {

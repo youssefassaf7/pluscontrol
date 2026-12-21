@@ -116,7 +116,7 @@ else top=tbl(['Employee','Start date','Time with company','Entitlement','Used','
 const ls=scope(LV).slice().sort((a,b)=>a.from<b.from?1:-1);
 return`<h2>Annual Leave</h2>${U().role=='Admin'?'<p class="ro">You can approve or reject leave requests. Everything else is view only.</p>':''}${top}<h3>Leave requests</h3>${tbl(['Request ID','Employee','From','To','Days','Reason','Status','Decided by',''],ls.map(l=>`<tr><td>${l.id}</td><td>${EM(l.eid).name}</td><td>${l.from}</td><td>${l.to}</td><td>${l.days}</td><td>${esc(l.reason)}</td><td><span class="t ${sc[l.st]}">${l.st}</span></td><td>${esc(l.by)}</td><td>${canAp()&&l.st=='Pending'?`<button class="btn" onclick="decideLv('${l.id}','Approved')">Approve</button> <button class="btn r" onclick="decideLv('${l.id}','Rejected')">Reject</button>`:''}</td></tr>`).join(''))}`};
 V.settings=()=>{const d=isM()?'':'disabled',cf=(k,l,st)=>`<div><label class="note">${l}</label><br><input ${d} type="number" step="${st||1}" style="width:100px" value="${CFG[k]}" onchange="CFG['${k}']=+this.value;render()"></div>`;
-return`<h2>Settings</h2>${isM()?'':'<p class="ro">View only. Only the Manager can change settings.</p>'}<details class='card' open><summary><b>People</b></summary><h3>Staff roster</h3>${tbl(['ID','Name','Email','Role','Start date','Status',''],E.filter(e=>e.on).map(e=>`<tr><td>${e.id}</td><td>${esc(e.name)}</td><td>${esc(e.email)}</td><td>${e.role}</td><td>${e.hire}</td><td><span class="t ok">Active</span></td><td>${isM()?`<button class="btn g" onclick="openEmpEdit('${e.id}')">Edit</button> <button class="btn g" onclick="askArchive('${e.id}')">Delete</button>`:''}</td></tr>`).join(''))}
+return`<h2>Settings</h2>${isM()?'':'<p class="ro">View only. Only the Manager can change settings.</p>'}<details class='card' open><summary><b>People</b></summary><h3>Staff roster</h3>${tbl(['ID','Name','Email','Role','Start date','Status',''],E.filter(e=>e.on).sort((a,b)=>String(a.id).localeCompare(String(b.id),undefined,{numeric:true})).map(e=>`<tr><td>${e.id}</td><td>${esc(e.name)}</td><td>${esc(e.email)}</td><td>${e.role}</td><td>${e.hire}</td><td><span class="t ok">Active</span></td><td>${isM()?`<button class="btn g" onclick="openEmpEdit('${e.id}')">Edit</button> <button class="btn g" onclick="askArchive('${e.id}')">Delete</button>`:''}</td></tr>`).join(''))}
 ${isM()?empEditCard():''}
 ${isM()?archivedSection():''}
 ${isM()?`<div class="bar" style="margin-top:8px"><input id="nn" placeholder="Name"><input id="ne" placeholder="Email"><select id="nr"><option>Agent</option><option>Admin</option><option>Manager</option></select><input id="nh" type="date" title="Start date"><button class="btn" onclick="addEmp()">Add employee</button></div>`:''}
@@ -275,20 +275,24 @@ function cancelEmpEdit(){S.empEdit=null;S.empPending=null;render()}
 function empEditCard(){
   const e=S.empEdit;if(!e)return'';
   return `<div class="card" id="empedit" style="border-color:var(--pri)"><b>Edit employee ${esc(e.id)}</b>
-  <div class="bar" style="margin-top:8px"><label class="note">Name</label><input id="en" value="${esc(e.name)}" style="width:190px">
+  <div class="bar" style="margin-top:8px"><label class="note">Code</label><input id="ec" value="${esc(e.id)}" style="width:90px">
+  <label class="note">Name</label><input id="en" value="${esc(e.name)}" style="width:190px">
   <label class="note">Email</label><input id="ee" value="${esc(e.email)}" style="width:220px">
   <label class="note">Role</label><select id="er">${['Manager','Admin','Agent'].map(r=>`<option ${r==e.role?'selected':''}>${r}</option>`).join('')}</select>
   <label class="note">Start date</label><input id="eh" type="date" value="${e.hire||''}">
+  <label class="note" style="display:inline-flex;gap:6px;align-items:center"><input id="es" type="checkbox" ${e.sch!==0?'checked':''}> In schedule</label>
   <button class="btn" onclick="saveEmp()">Save</button> <button class="btn g" onclick="cancelEmpEdit()">Cancel</button>
   <span id="emmsg" class="note"></span></div>
-  <p class="note">The employee code cannot change. The email here is the roster contact; the sign-in address itself is held by the account service.</p></div>`;
+  <p class="note">The code is this person's key in the roster and the schedule. Changing it renames them everywhere; their cells, punches and reports follow because those point at the person, not the code. Untick In schedule for someone who is on the books but never scheduled: they leave the schedule grid and stay in the roster and the reports. The email here is the roster contact; the sign-in address itself is held by the account service.</p></div>`;
 }
 async function saveEmp(){
   if(!isM()||!S.empEdit)return;
-  const e=S.empEdit,msg=$('#emmsg'),name=($('#en').value||'').trim(),email=($('#ee').value||'').trim(),role=$('#er').value,hire=$('#eh').value;
+  const e=S.empEdit,msg=$('#emmsg'),code=($('#ec').value||'').trim().toUpperCase(),name=($('#en').value||'').trim(),email=($('#ee').value||'').trim(),role=$('#er').value,hire=$('#eh').value,sch=$('#es').checked?1:0;
+  if(!/^[A-Z0-9]{1,8}$/.test(code)){msg.textContent=tt('Use 1 to 8 letters or digits for the code.');return}
+  if(code!==e.id&&E.some(x=>String(x.id).toUpperCase()===code)){msg.textContent=tt('This code is already used by another employee.');return}
   if(!name){msg.textContent=tt('Enter a name.');return}
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){msg.textContent=tt('Enter a valid email.');return}
-  const obj={id:e.id,name:name,email:email,role:role,hire:hire||null,oldRole:e.role};
+  const obj={id:e.id,code:code,name:name,email:email,role:role,hire:hire||null,sch:sch,oldRole:e.role};
   if(role!=e.role){
     const n=empPunches(e.id);
     if(n>0){
@@ -304,7 +308,8 @@ async function applyEmpEdit(obj){
   const msg=$('#emmsg');
   if(window.__pcSaveEmp){await window.__pcSaveEmp(obj,msg);return}
   const e=EM(obj.id);if(!e)return;
-  e.name=obj.name;e.email=obj.email;e.role=obj.role;e.hire=obj.hire;
+  if(obj.code)e.id=obj.code;
+  e.name=obj.name;e.email=obj.email;e.role=obj.role;e.hire=obj.hire;e.sch=obj.sch;
   S.empEdit=null;S.empPending=null;render();
 }
 function askArchive(id){
@@ -323,7 +328,7 @@ async function archiveEmp(id,active){
 }
 function restoreEmp(id){return archiveEmp(id,1)}
 function archivedSection(){
-  const a=E.filter(e=>!e.on);
+  const a=E.filter(e=>!e.on).sort((a,b)=>String(a.id).localeCompare(String(b.id),undefined,{numeric:true}));
   if(!a.length)return '';
   return `<h3>Deleted</h3><p class="note">These people are archived: they cannot sign in and they are out of the roster. Their schedule cells, punches and report figures are untouched. Restore brings the account and its access back.</p>${tbl(['ID','Name','Email','Role','Start date',''],a.map(e=>`<tr><td>${e.id}</td><td>${esc(e.name)}</td><td>${esc(e.email)}</td><td>${e.role}</td><td>${e.hire}</td><td><button class="btn g" onclick="restoreEmp('${e.id}')">Restore</button></td></tr>`).join(''))}`;
 }
@@ -416,7 +421,7 @@ function setE(id,k,v){if(!isM())return;EM(id)[k]=v;render()}
 function rw(n){RW=addD(RW,n*7);S.rerr='';render()}function rwNow(){RW=wkStart(TODAY);S.rerr='';render()}
 function copyPrev(){if(!isM())return;const w=getW(RW),pw=getW(addD(RW,-7)),pc=pw.pubCells||pw.cells,ds=wkDays(RW),pd=wkDays(addD(RW,-7));E.filter(e=>e.on&&e.role=='Agent').forEach(e=>{w.cells[e.id]=w.cells[e.id]||{};ds.forEach((d,i)=>{w.cells[e.id][d]=((pc[e.id]||{})[pd[i]])||''})});w.dirty=w.pub;render()}
 function fillOff(){if(!isM())return;const w=getW(RW),ds=wkDays(RW);E.filter(e=>e.on&&e.role=='Agent').forEach(e=>{w.cells[e.id]=w.cells[e.id]||{};ds.forEach(d=>{if(!w.cells[e.id][d])w.cells[e.id][d]='OFF'})});w.dirty=w.pub;render()}
-function publishW(){if(!isM())return;const w=getW(RW),ds=wkDays(RW),es=E.filter(e=>e.on&&e.role=='Agent');let miss=0;es.forEach(e=>ds.forEach(d=>{if(!((w.cells[e.id]||{})[d]))miss++}));
+function publishW(){if(!isM())return;const w=getW(RW),ds=wkDays(RW),es=E.filter(e=>e.on&&e.role=='Agent'&&e.sch!==0).sort((a,b)=>String(a.id).localeCompare(String(b.id),undefined,{numeric:true}));let miss=0;es.forEach(e=>ds.forEach(d=>{if(!((w.cells[e.id]||{})[d]))miss++}));
 if(miss){S.rerr=S.lang=='ar'?miss+' خانة فارغة. املأ كل الخانات قبل النشر.':miss+' empty cell(s). Fill every cell before publishing.';return render()}
 w.pubCells=JSON.parse(JSON.stringify(w.cells));w.pub=true;w.dirty=false;w.by=U().name;w.at=nowS();
 es.forEach(e=>ds.forEach(d=>{const c=w.cells[e.id][d];let r=rowOf(e.id,d);if(!r){r={i:R.length,date:d,eid:e.id,code:'OFF',sp:0,ep:0,notes:'',leave:0};R.push(r)}if(LT[c]){r.code='OFF';r.lt=c}else{r.code=c;r.lt=null}}));S.rerr='';render()}
@@ -424,7 +429,7 @@ function swapRos(s){const k1=ROS[wkStart(s.date)],k2=ROS[wkStart(s.wdate)];if(!k
 {const _d2=decideSW;decideSW=function(id,act){const s=SW.find(x=>x.id==id),was=s&&s.st;_d2(id,act);if(s&&was=='Pending approval'&&s.st=='Approved'){swapRos(s);render()}}}
 const opt=c=>`<option value=''>—</option><optgroup label='Shifts'>${SHL.map(k=>`<option value='${k}' ${k==c?'selected':''}>${k} (${SH[k][0]}–${SH[k][1]})</option>`).join('')}${Object.keys(NO).map(k=>`<option value='${k}' ${k==c?'selected':''}>${NO[k]}</option>`).join('')}</optgroup><optgroup label='Leave'>${Object.keys(LT).map(k=>`<option value='${k}' ${k==c?'selected':''}>${LT[k][0]}</option>`).join('')}</optgroup>`;
 const cell=c=>{const b='background:'+cc(c);if(!c)return`<td class='note'>—</td>`;if(LT[c])return`<td class='rc' style='${b}'>${LT[c][0]}</td>`;if(NO[c])return`<td class='rc' style='${b}'>${NO[c]}</td>`;return`<td class='rc' style='${b}'>${SH[c]?SH[c][0]+' – '+SH[c][1]:shLbl(c)}</td>`};
-V.roster=()=>{const w=getW(RW),ds=wkDays(RW),ed=isM()&&!w.lock,vw=isM()||U().role=='Admin',cl=vw?w.cells:w.pubCells,er=S.rerr||'',es=E.filter(e=>e.on&&e.role=='Agent'),L=S.lang=='ar';
+V.roster=()=>{const w=getW(RW),ds=wkDays(RW),ed=isM()&&!w.lock,vw=isM()||U().role=='Admin',cl=vw?w.cells:w.pubCells,er=S.rerr||'',es=E.filter(e=>e.on&&e.role=='Agent'&&e.sch!==0).sort((a,b)=>String(a.id).localeCompare(String(b.id),undefined,{numeric:true})),L=S.lang=='ar';
 const nav=`<div class='bar noprint'><button class='btn g' onclick='rw(-1)'>Previous week</button><button class='btn g' onclick='rwNow()'>This week</button><button class='btn g' onclick='rw(1)'>Next week</button><b>${ds[0]} → ${ds[6]}</b></div>`;
 if(!vw&&!w.pub)return`<h2>Weekly Schedule</h2>${nav}<div class='card'>The schedule for this week has not been published yet.</div>`;
 const stt=w.pub?(w.dirty?`<span class='t warn'>${L?'تعديلات غير منشورة':'Unpublished changes'}</span>`:`<span class='t ok'>${L?'منشور':'Published'}</span>`):`<span class='t warn'>${L?'مسودة':'Draft'}</span>`;
@@ -437,7 +442,7 @@ document.head.insertAdjacentHTML('beforeend','<style>.ros th{background:#2B0A16;
 Object.assign(AR,{'Weekly Schedule':'الجدول الأسبوعي','Task Coverage':'تغطية المهام','New':'جديد','Old':'قديم','Previous week':'الأسبوع السابق','This week':'هذا الأسبوع','Next week':'الأسبوع التالي','Copy previous week':'نسخ الأسبوع السابق','Fill empty cells with OFF':'تعبئة الفارغ بـ OFF','Publish schedule':'نشر الجدول','Publish changes':'نشر التعديلات','Print':'طباعة','Draft: only the Manager and Admin can see it.':'مسودة: يراها المدير والأدمن فقط.','The schedule for this week has not been published yet.':'لم يتم نشر جدول هذا الأسبوع بعد.','Annual':'سنوية','Sick':'مرضية','Casual':'عارضة','Unpaid':'بدون أجر','Maternity':'وضع','Marriage':'زواج','Bereavement':'عزاء','Official Holiday':'إجازة رسمية'});
 
 const fd=d=>d.slice(8)+'-'+MON[+d.slice(5,7)-1].split('|')[0]+'-'+d.slice(0,4);
-async function dlXlsx(){const w=getW(RW),ds=wkDays(RW),vw=isM()||U().role=='Admin',cl=vw?w.cells:w.pubCells,es=E.filter(e=>e.on&&e.role=='Agent');if(!cl)return;
+async function dlXlsx(){const w=getW(RW),ds=wkDays(RW),vw=isM()||U().role=='Admin',cl=vw?w.cells:w.pubCells,es=E.filter(e=>e.on&&e.role=='Agent'&&e.sch!==0).sort((a,b)=>String(a.id).localeCompare(String(b.id),undefined,{numeric:true}));if(!cl)return;
 if(!window.ExcelJS){S.rerr=tt('The Excel library did not load. Check your connection and try again.');return render()}
 try{const wb=new ExcelJS.Workbook(),ws=wb.addWorksheet('Schedule',{views:[{state:'frozen',xSplit:3,ySplit:2}]}),bd={style:'thin',color:{argb:'FF9AA7B5'}},B={top:bd,left:bd,bottom:bd,right:bd},ct={horizontal:'center',vertical:'middle',wrapText:true},fl=h=>({type:'pattern',pattern:'solid',fgColor:{argb:'FF'+h.slice(1).toUpperCase()}}),wh={bold:true,color:{argb:'FFFFFFFF'}};
 ws.columns=[{width:24},{width:10},{width:24},...ds.map(()=>({width:18}))];
@@ -543,7 +548,7 @@ function dlAll(){['emp','code','st','pu'].forEach(k=>S.dl[k]=[]);S.dlOpen=null;r
 function dlSort(v){S.dl.sort=v;render()}
 RX.push([/^(\d+) records$/,'$1 سجل']);
 // ---- schedule publish: an empty cell means no shift, and the Daily Log row is removed ----
-function publishW(){if(!isM())return;const w=getW(RW),ds=wkDays(RW),es=E.filter(e=>e.on&&e.role=='Agent');
+function publishW(){if(!isM())return;const w=getW(RW),ds=wkDays(RW),es=E.filter(e=>e.on&&e.role=='Agent'&&e.sch!==0).sort((a,b)=>String(a.id).localeCompare(String(b.id),undefined,{numeric:true}));
 w.pubCells=JSON.parse(JSON.stringify(w.cells));w.pub=true;w.dirty=false;w.by=U().name;w.at=nowS();
 dropRows(r=>es.some(e=>e.id==r.eid)&&ds.includes(r.date)&&!((w.cells[r.eid]||{})[r.date]));
 es.forEach(e=>ds.forEach(d=>{const c=(w.cells[e.id]||{})[d];if(!c)return;let r=rowOf(e.id,d);if(!r){r={i:R.length,date:d,eid:e.id,code:'OFF',sp:0,ep:0,notes:'',leave:0};R.push(r)}if(LT[c]){r.code='OFF';r.lt=c}else{r.code=c;r.lt=null}}));S.rerr='';render()}
@@ -748,6 +753,11 @@ Object.assign(AR,{'Edit employee':'تعديل موظف','Status':'الحالة',
 'Delete this employee?':'حذف هذا الموظف؟',
 'Their account stops signing in and they leave the roster. Every schedule cell, punch, Daily Log row and report figure they are part of stays exactly as it is. You can restore them from the Deleted list below.':'يتوقف حسابهم عن تسجيل الدخول ويخرجون من قائمة الموظفين. كل خانة جدول وبصمة وسطر في سجل الورديات ورقم في التقارير يخصهم يبقى كما هو. يمكنك استعادتهم من قائمة المحذوفين بالأسفل.',
 'Punches on record':'البصمات المسجلة','Delete and keep their data':'حذف مع الاحتفاظ ببياناته'});
+
+
+Object.assign(AR,{'Code':'الكود','In schedule':'في الجدول',
+'The code is this person\'s key in the roster and the schedule. Changing it renames them everywhere; their cells, punches and reports follow because those point at the person, not the code. Untick In schedule for someone who is on the books but never scheduled: they leave the schedule grid and stay in the roster and the reports. The email here is the roster contact; the sign-in address itself is held by the account service.':'الكود هو مفتاح هذا الشخص في القائمة والجدول. تغييره يعيد تسميته في كل مكان؛ خاناته وبصماته وتقاريره تتبعه لأنها تشير إلى الشخص لا إلى الكود. أزل علامة «في الجدول» لمن هو على الدفاتر ولا يُجدول أبداً: يخرج من جدول الورديات ويبقى في القائمة والتقارير. البريد هنا هو بريد القائمة؛ بريد تسجيل الدخول نفسه محفوظ في خدمة الحسابات.',
+'Use 1 to 8 letters or digits for the code.':'استخدم من 1 إلى 8 حروف أو أرقام للكود.','This code is already used by another employee.':'هذا الكود مستخدم بالفعل لموظف آخر.'});
 
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 
