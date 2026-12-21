@@ -53,12 +53,14 @@
   function mapState(d) {
     var emps = mapEmployees(d.employees);
     var cfg = Object.assign({}, CFG, d.tenant && d.tenant.settings ? d.tenant.settings : {});
-    var sh = {}, kind = {}, shl = [], lt = {}, no = {};
+    var sh = {}, kind = {}, shl = [], lt = {}, no = {}, scol = {}, lbl = {};
     var LCOL = { AL: '#b7791f', SL: '#2b8a6e', CL: '#2a7f9e', UL: '#8a5a44', ML: '#c2417c', MG: '#d946a8', BL: '#475569', PH: '#0f766e' };
     d.shifts.forEach(function (s) {
       kind[s.code] = s.kind;
+      lbl[s.code] = s.label || s.code;
+      if (s.color) scol[s.code] = s.color;
       if (s.kind === 'work') { sh[s.code] = [HM(s.start_t), HM(s.end_t)]; shl.push(s.code); }
-      else if (s.kind === 'leave') { lt[s.code] = [s.label || s.code, LCOL[s.code] || '#475569']; }
+      else if (s.kind === 'leave') { lt[s.code] = [s.label || s.code, s.color || LCOL[s.code] || '#475569']; }
       else { no[s.code] = s.label || s.code; }
     });
     shl.sort();
@@ -92,7 +94,7 @@
     var ZONE = z ? { name: z.name, lat: z.lat, lng: z.lng, r: z.radius_m } : { name: '', lat: 30.0444, lng: 31.2357, r: 150 };
     var ADJ = {};
     (d.adj || []).forEach(function (a) { var c = O.code[a.employee_id]; if (c) ADJ[c + a.period_from + a.period_to] = +a.amount; });
-    return { E: emps, R: R, F: F, LV: LV, PM: PM, XR: XR, SW: SW, ROS: ROS, ZONE: ZONE, CFG: cfg, SH: Object.keys(sh).length ? sh : SH, SHL: shl.length ? shl : SHL, LT: Object.keys(lt).length ? lt : LT, NO: Object.keys(no).length ? no : NO, ADJ: ADJ };
+    return { E: emps, R: R, F: F, LV: LV, PM: PM, XR: XR, SW: SW, ROS: ROS, ZONE: ZONE, CFG: cfg, SH: sh, SHL: shl, LT: lt, NO: no, SCOL: scol, SLBL: lbl, ADJ: ADJ };
   }
 
   // leave marking + permissions are derived client-side exactly like the demo does
@@ -122,7 +124,7 @@
   }
 
   function install(st) {
-    E = st.E; R = st.R; F = st.F; LV = st.LV; PM = st.PM; XR = st.XR; SW = st.SW; ROS = st.ROS; ZONE = st.ZONE; CFG = st.CFG; SH = st.SH; SHL = st.SHL; LT = st.LT; NO = st.NO; ADJ = st.ADJ;
+    E = st.E; R = st.R; F = st.F; LV = st.LV; PM = st.PM; XR = st.XR; SW = st.SW; ROS = st.ROS; ZONE = st.ZONE; CFG = st.CFG; SH = st.SH; SHL = st.SHL; LT = st.LT; NO = st.NO; SCOL = st.SCOL || {}; SLBL = st.SLBL || {}; ADJ = st.ADJ;
     derive(); reFE(); takeSnap();
   }
 
@@ -359,7 +361,7 @@
     if (!O.in || !isM()) return Promise.resolve();
     busy(true);
     var row = { tenant_id: O.st.tenant_id, code: obj.code, kind: obj.kind, label: obj.label,
-      start_t: obj.start ? obj.start + ':00' : null, end_t: obj.end ? obj.end + ':00' : null, paid: true, color: null };
+      start_t: obj.start ? obj.start + ':00' : null, end_t: obj.end ? obj.end + ':00' : null, paid: true, color: obj.color || null };
     return sb.from('shift_codes').insert(row).then(function (r) {
       if (r.error) throw r.error;
       if (msg) msg.textContent = 'Added.';
@@ -381,6 +383,47 @@
         return refresh();
       });
     }).catch(function (e) { fail(e); }).then(function () { busy(false); });
+  };
+
+  window.__pcSaveCode = function (obj, msg) {
+    if (!O.in || !isM()) return Promise.resolve();
+    busy(true);
+    var patch = { label: obj.label, kind: obj.kind,
+      start_t: obj.start ? obj.start + ':00' : null,
+      end_t: obj.end ? obj.end + ':00' : null,
+      color: obj.color || null };
+    return sb.from('shift_codes').update(patch).eq('tenant_id', O.st.tenant_id).eq('code', obj.code).then(function (r) {
+      if (r.error) throw r.error;
+      S.codeEdit = null; S.pendingCode = null;
+      toast(S.lang === 'ar' ? 'تم الحفظ' : 'Saved');
+      return refresh();
+    }).catch(function (e) { fail(e); if (msg) msg.textContent = (e && e.message) || String(e); })
+      .then(function () { busy(false); });
+  };
+  function codeCells_() {
+    return Promise.all([
+      sb.from('schedule_cells').select('code,day').limit(20000),
+      sb.from('schedule_weeks').select('week_start,status')
+    ]).then(function (a) {
+      if (a[0].error) throw a[0].error;
+      if (a[1].error) throw a[1].error;
+      var pub = {};
+      a[1].data.forEach(function (w) { if (w.status === 'published') pub[w.week_start] = 1; });
+      var per = {}, pubCells = 0, cells = 0;
+      a[0].data.forEach(function (c) {
+        var p = per[c.code] = per[c.code] || { all: 0, pub: 0 };
+        p.all++; cells++;
+        if (pub[wkOf(c.day)]) { p.pub++; pubCells++; }
+      });
+      return { per: per, pubCells: pubCells, cells: cells };
+    });
+  }
+  window.__pcCodeUsage = function (code) {
+    if (!O.in) return Promise.resolve({ pubCells: 0, cells: 0 });
+    return codeCells_().then(function (m) {
+      var p = m.per[code] || { all: 0, pub: 0 };
+      return { pubCells: p.pub, cells: p.all };
+    }).catch(function (e) { fail(e); return { pubCells: 0, cells: 0 }; });
   };
 
   // ---------- passwords -------------------------------------------------------

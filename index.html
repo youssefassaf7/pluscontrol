@@ -43,7 +43,7 @@ let E=[['E01','Omar Atef','Manager',15000],['E02','Magdy Osama','Admin',12000],[
 .map(a=>({id:a[0],name:a[1],email:a[1].toLowerCase().replace(/ /g,'.')+'@doctoorum.com',role:a[2],rate:a[3],hire:{E01:'2018-03-01',E02:'2021-06-15',E03:'2023-02-01',E04:'2024-09-01',E05:'2025-06-01',E06:'2026-02-15',E07:'2026-08-01'}[a[0]],on:1}));
 let CFG={std:8,grace:5,absMult:2,ot:1.5,base:30,l1:15,l2:21,l3:30,l3y:10,minM:6},ADJ={},S={user:null,view:'home',lang:'en',from:cyc()[0],to:cyc()[1],f:{}};
 const EM=id=>E.find(e=>e.id==id),[C0,C1]=cyc();let R=[],F=[],FE={},seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
-const bnd=(d,c)=>{const s=P(d+'T'+SH[c][0]);let e=P(d+'T'+SH[c][1]);if(e<=s)e+=1440;return[s,e]};
+const bnd=(d,c)=>{const a=SH[c]||['00:00','00:00'],s=P(d+'T'+a[0]);let e=P(d+'T'+a[1]);if(e<=s)e+=1440;return[s,e]};
 const addP=(eid,m,type,dev)=>{F.push({id:F.length+1,eid,m,type,dev});(FE[eid]=FE[eid]||[]).push(m)};
 E.forEach((e,k)=>{const codes=k<5?['08','12','14','16']:['00','08','12','14'];for(let i=0;i<=30;i++){const d=addD(C0,i);if(d>C1)break;const off=(i+k*2)%7==6,code=off?'OFF':codes[(Math.floor(i/6)+k)%4];
 R.push({i:R.length,date:d,eid:e.id,code,sp:0,ep:0,notes:'',leave:0});
@@ -121,28 +121,100 @@ ${isM()?`<div class="bar" style="margin-top:8px"><input id="nn" placeholder="Nam
 ${pwCard()}</details><details class='card' open><summary><b>Shifts</b></summary>${shiftDefs()}</details><details class='card'><summary><b>Attendance location</b></summary><div id='zslot'></div></details><details class='card'><summary><b>Leave policy</b></summary><div class="card bar">${cf('minM','Min. months before first leave')}${cf('l1','Days in first year')}${cf('l2','Days from year 2')}${cf('l3','Days after long service')}${cf('l3y','Years for long service')}</div></details>`};
 
 function shiftDefs(){
-  const d=isM()?'':'disabled';
-  const work=SHL.filter(c=>SH[c]).map(c=>`<tr><td>${c}</td><td><input ${d} type="time" value="${SH[c][0]}" onchange="SH['${c}'][0]=this.value;render()"></td><td><input ${d} type="time" value="${SH[c][1]}" onchange="SH['${c}'][1]=this.value;render()"></td><td>${SH[c][0]} – ${SH[c][1]}</td><td>${isM()?`<button class="btn g" onclick="delCode('${c}')">Delete</button>`:''}</td></tr>`).join('');
-  const off=Object.keys(NO).map(c=>`<tr><td>${c}</td><td colspan="2" class="note">${NO[c]}, no hours</td><td class="note">${NO[c]}</td><td>${isM()&&c!='OFF'?`<button class="btn g" onclick="delCode('${c}')">Delete</button>`:''}</td></tr>`).join('');
-  const lv=Object.keys(LT).map(c=>`<tr><td>${c}</td><td colspan="2" class="note">${LT[c][0]}, no hours</td><td class="note">${LT[c][0]}</td><td></td></tr>`).join('');
-  const form=isM()?`<details class="card"><summary><b>Add a shift code</b></summary><div class="bar"><input id="nc" placeholder="Code" style="width:110px"><input id="nl" placeholder="Label" style="width:170px"><select id="nk"><option value="work">Work shift</option><option value="off">No hours (like OFF)</option><option value="leave">Leave</option></select><input id="nt1" type="time"><input id="nt2" type="time"><button class="btn" onclick="addCode()">Add code</button><span id="nmsg" class="note"></span></div></details>`:'';
-  return `<h3>Shift definitions</h3>${form}${tbl(['Code','Start','End','Label',''],work+off+lv)}`;
+  const sw=c=>`<span style="display:inline-block;width:18px;height:18px;border-radius:4px;border:1px solid var(--bd);vertical-align:middle;background:${cc(c)}"></span>`;
+  const acts=c=>isM()?`<button class="btn g" onclick="openCodeEdit('${c}')">Edit</button> <button class="btn g" onclick="delCode('${c}')">Delete</button>`:'';
+  const row=(c,label,s1,s2)=>`<tr><td><b>${esc(c)}</b></td><td>${esc(label)}</td><td>${s1||'—'}</td><td>${s2||'—'}</td><td>${sw(c)}</td><td>${acts(c)}</td></tr>`;
+  const work=SHL.filter(c=>SH[c]).map(c=>row(c,SLBL[c]||c,SH[c][0],SH[c][1])).join('');
+  const off=Object.keys(NO).map(c=>row(c,NO[c],'','')).join('');
+  const lv=Object.keys(LT).map(c=>row(c,LT[c][0],'','')).join('');
+  const form=isM()?`<details class="card"><summary><b>Add a shift code</b></summary><div class="bar"><input id="nc" placeholder="Code" style="width:110px"><input id="nl" placeholder="Label" style="width:170px"><select id="nk"><option value="work">Work shift</option><option value="off">No hours (like OFF)</option><option value="leave">Leave</option></select><input id="nt1" type="time"><input id="nt2" type="time"><label class="note">Colour</label><input id="ncx" type="color" value="#334155"><button class="btn" onclick="addCode()">Add code</button><span id="nmsg" class="note"></span></div></details>`:'';
+  const edit=isM()&&S.codeEdit?codeEditCard():'';
+  return `<h3>Shift definitions</h3>${form}${edit}${tbl(['Code','Label','Start','End','Colour',''],work+off+lv)}`;
+}
+function codeEditCard(){
+  const e=S.codeEdit;
+  return `<div class="card" id="codeedit" style="border-color:var(--pri)"><b>${tt('Edit shift code')} ${esc(e.code)}</b>
+  <div class="bar" style="margin-top:8px"><label class="note">Label</label><input id="el" value="${esc(e.label)}" style="width:170px">
+  <label class="note">Kind</label><select id="ek"><option value="work"${e.kind=='work'?' selected':''}>Work shift</option><option value="off"${e.kind=='off'?' selected':''}>No hours (like OFF)</option><option value="leave"${e.kind=='leave'?' selected':''}>Leave</option></select>
+  <label class="note">Start</label><input id="et1" type="time" value="${e.start||''}">
+  <label class="note">End</label><input id="et2" type="time" value="${e.end||''}">
+  <label class="note">Colour</label><input id="ecx" type="color" value="${e.color||'#334155'}">
+  <button class="btn" onclick="saveCode()">Save</button> <button class="btn g" onclick="cancelCodeEdit()">Cancel</button>
+  <span id="emsg" class="note"></span></div>
+  <p class="note">The code itself cannot change: schedule cells point to it. Only the label, kind, times and colour change.</p></div>`;
+}
+function openCodeEdit(code){
+  if(!isM())return;
+  const kind=SH[code]?'work':(LT[code]?'leave':'off');
+  S.codeEdit={code:code,kind:kind,label:kind=='work'?(SLBL[code]||code):(kind=='leave'?LT[code][0]:NO[code]),
+    start:kind=='work'?SH[code][0]:'',end:kind=='work'?SH[code][1]:'',color:SCOL[code]||''};
+  render();
+}
+function cancelCodeEdit(){S.codeEdit=null;S.pendingCode=null;render()}
+function pcModal(html){
+  pcModalClose();
+  const d=document.createElement('div');d.id='pc-modal';
+  d.style.cssText='position:fixed;inset:0;z-index:99998;background:rgba(43,10,22,.55);display:flex;align-items:center;justify-content:center;padding:16px';
+  d.innerHTML=`<div style="background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:12px;max-width:520px;width:100%;padding:18px;box-shadow:0 20px 60px rgba(0,0,0,.35);max-height:86vh;overflow:auto">${html}</div>`;
+  document.body.appendChild(d);
+}
+function pcModalClose(){const d=document.getElementById('pc-modal');if(d)d.remove()}
+async function codeUsage(code){
+  if(window.__pcCodeUsage)return await window.__pcCodeUsage(code);
+  let pubCells=0,cells=0;
+  Object.keys(ROS).forEach(ws=>{const w=ROS[ws];
+    if(w.pub)Object.keys(w.pubCells||{}).forEach(eid=>Object.keys(w.pubCells[eid]||{}).forEach(d=>{if(w.pubCells[eid][d]==code)pubCells++}));
+    Object.keys(w.cells||{}).forEach(eid=>Object.keys(w.cells[eid]||{}).forEach(d=>{if(w.cells[eid][d]==code)cells++}))});
+  return {pubCells:pubCells,cells:cells};
+}
+async function saveCode(){
+  if(!isM()||!S.codeEdit)return;
+  const e=S.codeEdit,m=$('#emsg'),label=($('#el').value||'').trim(),kind=$('#ek').value,s1=$('#et1').value,s2=$('#et2').value,color=$('#ecx').value;
+  if(!label){m.textContent=tt('Enter a label.');return}
+  if(kind=='work'&&(!s1||!s2)){m.textContent=tt('A work shift needs a start and an end time.');return}
+  const obj={code:e.code,label:label,kind:kind,start:kind=='work'?s1:null,end:kind=='work'?s2:null,color:color||null};
+  if(kind!=e.kind){
+    const u=await codeUsage(e.code);
+    if(u.pubCells>0){
+      S.pendingCode=obj;
+      pcModal(`<b>${tt('Change the kind of this code?')}</b><p class="note">${tt('This code is used in a published week')}: ${u.pubCells} ${tt('scheduled day(s) show it. Changing its kind changes how those days read. No schedule cell is edited.')}</p><div class="bar"><button class="btn" onclick="pcModalClose();applyCodeEdit(S.pendingCode)">${tt('Change anyway')}</button> <button class="btn g" onclick="pcModalClose()">${tt('Cancel')}</button></div>`);
+      return;
+    }
+  }
+  applyCodeEdit(obj);
+}
+async function applyCodeEdit(obj){
+  obj=obj||S.pendingCode;if(!obj)return;
+  const m=$('#emsg');
+  if(window.__pcSaveCode){await window.__pcSaveCode(obj,m);return}
+  const c=obj.code;
+  if(SH[c]){delete SH[c];SHL=SHL.filter(x=>x!=c)}
+  if(NO[c]){delete NO[c]}
+  if(LT[c]){delete LT[c]}
+  SLBL[c]=obj.label;
+  if(obj.kind=='work'){SH[c]=[obj.start,obj.end];if(!SHL.includes(c)){SHL.push(c);SHL.sort()}}
+  else if(obj.kind=='off'){NO[c]=obj.label}
+  else{LT[c]=[obj.label,obj.color||'#475569']}
+  if(obj.color)SCOL[c]=obj.color;else delete SCOL[c];
+  S.codeEdit=null;S.pendingCode=null;render();
 }
 async function addCode(){
   if(!isM())return;
-  const code=($('#nc').value||'').trim().toUpperCase(),label=($('#nl').value||'').trim(),kind=$('#nk').value,s1=$('#nt1').value,s2=$('#nt2').value,m=$('#nmsg');
-  if(!code||!label){m.textContent='Enter a code and a label.';return}
-  if(!/^[A-Z0-9]{1,6}$/.test(code)){m.textContent='Use 1 to 6 letters or digits.';return}
-  if(kind=='work'&&(!s1||!s2)){m.textContent='A work shift needs a start and an end time.';return}
-  if(SH[code]||NO[code]||LT[code]){m.textContent='This code already exists.';return}
-  if(window.__pcAddCode){await window.__pcAddCode({code:code,label:label,kind:kind,start:kind=='work'?s1:null,end:kind=='work'?s2:null},m);return}
-  if(kind=='work'){SH[code]=[s1,s2];SHL.push(code);SHL.sort()}else if(kind=='off'){NO[code]=label}else{LT[code]=[label,'#475569']}
-  m.textContent='Added.';render();
+  const code=($('#nc').value||'').trim().toUpperCase(),label=($('#nl').value||'').trim(),kind=$('#nk').value,s1=$('#nt1').value,s2=$('#nt2').value,cx=$('#ncx')?$('#ncx').value:null,m=$('#nmsg');
+  if(!code||!label){m.textContent=tt('Enter a code and a label.');return}
+  if(!/^[A-Z0-9]{1,6}$/.test(code)){m.textContent=tt('Use 1 to 6 letters or digits.');return}
+  if(kind=='work'&&(!s1||!s2)){m.textContent=tt('A work shift needs a start and an end time.');return}
+  if(SH[code]||NO[code]||LT[code]){m.textContent=tt('This code already exists.');return}
+  if(window.__pcAddCode){await window.__pcAddCode({code:code,label:label,kind:kind,start:kind=='work'?s1:null,end:kind=='work'?s2:null,color:cx||null},m);return}
+  if(kind=='work'){SH[code]=[s1,s2];SHL.push(code);SHL.sort()}else if(kind=='off'){NO[code]=label}else{LT[code]=[label,cx||'#475569']}
+  if(cx)SCOL[code]=cx;SLBL[code]=label;
+  m.textContent=tt('Added.');render();
 }
 async function delCode(code){
   if(!isM())return;
   if(window.__pcDelCode){await window.__pcDelCode(code);return}
   if(SH[code]){delete SH[code];SHL=SHL.filter(c=>c!=code)}else if(NO[code]){delete NO[code]}else if(LT[code]){delete LT[code]}
+  delete SCOL[code];
   render();
 }
 
@@ -272,7 +344,7 @@ Object.assign(AR,{'Requests':'الطلبات','Permissions':'الأذونات','
 NAV.splice(NAV.findIndex(n=>n[0]=='punch')+1,0,['roster','',3]);IC.roster='<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M9 4v17M15 9v12"/>';T.en.roster='Schedule';T.ar.roster='الجدول';
 Object.assign(SH,{'11':['11:00','19:00'],'13':['13:00','21:00'],'15':['15:00','23:00'],'17':['17:00','01:00']});
 let SHL=['08','09','10','11','12','13','14','15','16','17','00'],NO={OFF:'Day off'},LT={AL:['Annual','#b7791f'],SL:['Sick','#2b8a6e'],CL:['Casual','#2a7f9e'],UL:['Unpaid','#8a5a44'],ML:['Maternity','#c2417c'],MG:['Marriage','#d946a8'],BL:['Bereavement','#475569'],PH:['Official Holiday','#0f766e']},
-COL={'08':'#10306b','09':'#1d5fa8','10':'#2a7f9e','11':'#2f8a5e','12':'#7a7448','13':'#b0792a','14':'#3d5a80','15':'#9a4d2e','16':'#6b1a3a','17':'#8c1d2f','00':'#7a2fa0',OFF:'#8e99a3'},cc=c=>!c?'#e6dde2':LT[c]?LT[c][1]:NO[c]?(COL[c]||'#8e99a3'):COL[c]||'#334155';
+SLBL={},COL={'08':'#10306b','09':'#1d5fa8','10':'#2a7f9e','11':'#2f8a5e','12':'#7a7448','13':'#b0792a','14':'#3d5a80','15':'#9a4d2e','16':'#6b1a3a','17':'#8c1d2f','00':'#7a2fa0',OFF:'#8e99a3'},SCOL={},cc=c=>!c?'#e6dde2':SCOL[c]?SCOL[c]:(LT[c]?LT[c][1]:NO[c]?(COL[c]||'#8e99a3'):COL[c]||'#334155');
 const wkStart=d=>{const x=new Date(d+'T00:00');x.setDate(x.getDate()-x.getDay());return dstr(x)},wkDays=ws=>[0,1,2,3,4,5,6].map(i=>addD(ws,i));
 let ROS={},RW=wkStart(TODAY);E.forEach(e=>{e.wst=['Menna','Youssef Ahmed'].includes(e.name)?'New':'Old';e.cov='Customer service'});
 function getW(ws){if(!ROS[ws]){const ds=wkDays(ws),cells={};let full=true;E.filter(e=>e.on&&e.role=='Agent').forEach(e=>{cells[e.id]={};ds.forEach(d=>{const r=rowOf(e.id,d);if(r)cells[e.id][d]=r.lt?r.lt:r.code;else{cells[e.id][d]='';full=false}})});ROS[ws]={cells,pubCells:full?JSON.parse(JSON.stringify(cells)):null,pub:full,by:full?'System':'',at:'',dirty:false,lock:full}}return ROS[ws]}
@@ -592,6 +664,17 @@ function setTn(id,v){if(!isOwner())return;if(!v.trim())return render();tById(id)
 function setAdm(id,k,v){if(!isOwner())return;const t=tById(id),m=tEmps(t).find(e=>e.role=='Manager');if(!m)return;v=v.trim();if(k=='email'){v=v.toLowerCase();if(!v||(v!=m.email&&emailTaken(v))){S.oerr=tt('This email is already used by another account.');return render()}}else if(!v)return render();m[k]=v;render()}
 {const _ow=V.owner;V.owner=()=>{const h=_ow();return isOwner()?h+"<p class='note'>Edit the company name, the main admin and the contract dates right in the table. Press Open to edit any other company data: employees, schedules, punches, requests, payroll and settings.</p>":h}}
 Object.assign(AR,{'Edit the company name, the main admin and the contract dates right in the table. Press Open to edit any other company data: employees, schedules, punches, requests, payroll and settings.':'عدّل اسم الشركة والمسؤول الأساسي وتواريخ العقد مباشرة من الجدول. اضغط فتح لتعديل أي بيانات أخرى: الموظفون والجداول والبصمات والطلبات والرواتب والإعدادات.'});
+
+
+Object.assign(AR,{'Colour':'اللون','Label':'الاسم الظاهر','Kind':'النوع','Edit shift code':'تعديل كود الوردية',
+'The code itself cannot change: schedule cells point to it. Only the label, kind, times and colour change.':'الكود نفسه لا يتغير لأن خانات الجدول تشير إليه. يتغير الاسم الظاهر والنوع والوقت واللون فقط.',
+'Add a shift code':'إضافة كود وردية','Work shift':'وردية عمل','No hours (like OFF)':'بدون ساعات (مثل أوف)','Add code':'إضافة الكود',
+'Enter a label.':'أدخل الاسم الظاهر.','A work shift needs a start and an end time.':'وردية العمل تحتاج وقت بداية ووقت نهاية.',
+'Enter a code and a label.':'أدخل الكود والاسم الظاهر.','Use 1 to 6 letters or digits.':'استخدم من 1 إلى 6 حروف أو أرقام.',
+'This code already exists.':'هذا الكود موجود بالفعل.','Added.':'تمت الإضافة.','Saved':'تم الحفظ',
+'Change the kind of this code?':'تغيير نوع هذا الكود؟','This code is used in a published week':'هذا الكود مستخدم في أسبوع منشور',
+'scheduled day(s) show it. Changing its kind changes how those days read. No schedule cell is edited.':'يوم مجدول يعرضه. تغيير نوعه يغيّر شكل تلك الأيام. لا يتم تعديل أي خانة في الجدول.',
+'Change anyway':'التغيير على أي حال','Cancel':'إلغاء'});
 
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 
