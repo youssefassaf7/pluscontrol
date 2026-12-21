@@ -115,7 +115,7 @@
       isAgent ? Promise.all([sb.from('directory').select('*'), sb.from('employees').select('*')]).then(function (a) {
         if (a[0].error) throw a[0].error; if (a[1].error) throw a[1].error;
         var own = {}; a[1].data.forEach(function (e) { own[e.id] = e; });          // RLS: an agent receives only their own row here
-        return a[0].data.map(function (e) { return own[e.id] || { id: e.id, code: e.code, name: e.name, role: e.role, active: e.active, salary: 0, hire_date: '2000-01-01', email: '' }; });
+        return a[0].data.map(function (e) { return own[e.id] || { id: e.id, code: e.code, name: e.name, role: e.role, active: e.active, job_title: e.job_title || null, in_schedule: e.in_schedule, salary: 0, hire_date: '2000-01-01', email: '' }; });
       }) : f('employees'),
       f('shift_codes'), f('zones'), f('schedule_weeks'), f('schedule_cells'), f('punches'),
       f('leave_requests'), f('extra_requests'), f('permission_requests'), f('swap_requests'), f('pay_adjustments'), f('service_requests')
