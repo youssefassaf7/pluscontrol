@@ -384,7 +384,7 @@
     if (!O.in || noteCh) return;
     try {
       noteCh = sb.channel('pc-notif').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications' }, function () {
-        playChime(); loadNotes(true); try { render(); } catch (e) {}
+        playChime(); loadNotes(true); try { refresh(); } catch (e) { try { render(); } catch (e2) {} }
       }).subscribe();
     } catch (e) {}
   }
