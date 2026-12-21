@@ -803,11 +803,11 @@ const REQ_META={
 const REQ_FILE={};
 const REQ_MAX=40*1024*1024;
 function reqIllo(k){const g={
- leave:'<circle cx="24" cy="26" r="9" fill="#e6cdd4"/><path d="M12 46c0-7 6-11 12-11s12 4 12 11z" fill="#e6cdd4"/><rect x="40" y="30" width="26" height="16" rx="4" fill="none" stroke="#e6cdd4" stroke-width="2"/><text x="53" y="42" font-size="9" font-weight="700" fill="#e6cdd4" text-anchor="middle">LEAVE</text>',
- permission:'<rect x="14" y="16" width="40" height="36" rx="3" fill="none" stroke="#e6cdd4" stroke-width="2"/><rect x="14" y="16" width="40" height="8" rx="2" fill="#e0b23c"/><path d="M28 34l5 5 9-10" stroke="#8fd0a8" stroke-width="3" fill="none"/>',
- overtime:'<circle cx="33" cy="33" r="17" fill="none" stroke="#e08a9b" stroke-width="3"/><path d="M33 33V22M33 33l9 5" stroke="#f0d3d9" stroke-width="3" fill="none"/><text x="58" y="52" font-size="10" font-weight="700" fill="#e08a9b" text-anchor="middle">OT</text>',
- wfh:'<path d="M12 34l18-14 18 14" stroke="#e8b48c" stroke-width="3" fill="none"/><rect x="18" y="34" width="20" height="15" fill="none" stroke="#e8b48c" stroke-width="2"/><rect x="40" y="38" width="16" height="11" rx="2" fill="none" stroke="#e6cdd4" stroke-width="2"/>',
- equipment:'<path d="M12 20h6l7 22h20l5-15H21" stroke="#e6cdd4" stroke-width="3" fill="none"/><circle cx="28" cy="48" r="3" fill="#e6cdd4"/><circle cx="44" cy="48" r="3" fill="#e6cdd4"/><rect x="34" y="16" width="16" height="8" rx="2" fill="#e0b23c"/>'
+ leave:'<circle cx="24" cy="26" r="9" fill="#8A1538"/><path d="M12 46c0-7 6-11 12-11s12 4 12 11z" fill="#8A1538"/><rect x="40" y="30" width="26" height="16" rx="4" fill="none" stroke="#8A1538" stroke-width="2"/><text x="53" y="42" font-size="9" font-weight="700" fill="#8A1538" text-anchor="middle">LEAVE</text>',
+ permission:'<rect x="14" y="16" width="40" height="36" rx="3" fill="none" stroke="#8A1538" stroke-width="2"/><rect x="14" y="16" width="40" height="8" rx="2" fill="#b8860b"/><path d="M28 34l5 5 9-10" stroke="#2b8a6e" stroke-width="3" fill="none"/>',
+ overtime:'<circle cx="33" cy="33" r="17" fill="none" stroke="#8A1538" stroke-width="3"/><path d="M33 33V22M33 33l9 5" stroke="#8A1538" stroke-width="3" fill="none"/><text x="58" y="52" font-size="10" font-weight="700" fill="#8A1538" text-anchor="middle">OT</text>',
+ wfh:'<path d="M12 34l18-14 18 14" stroke="#b8860b" stroke-width="3" fill="none"/><rect x="18" y="34" width="20" height="15" fill="none" stroke="#8A1538" stroke-width="2"/><rect x="40" y="38" width="16" height="11" rx="2" fill="none" stroke="#8A1538" stroke-width="2"/>',
+ equipment:'<path d="M12 20h6l7 22h20l5-15H21" stroke="#8A1538" stroke-width="3" fill="none"/><circle cx="28" cy="48" r="3" fill="#8A1538"/><circle cx="44" cy="48" r="3" fill="#8A1538"/><rect x="34" y="16" width="16" height="8" rx="2" fill="#b8860b"/>'
 };return '<svg viewBox="0 0 72 62" width="72" height="62" aria-hidden="true">'+(g[k]||'')+'</svg>'}
 function reqMore(k){S.rm=S.rm==k?'':k;render()}
 function reqHead(k){const m=REQ_META[k];return '<div class="reqhead"><div class="reqillo">'+reqIllo(k)+'</div><div class="reqtxt"><b>'+tt(m.t)+'</b><p class="note">'+tt(m.d)+'</p><a href="#" onclick="reqMore(\''+k+'\');return false">'+tt('Read more')+'</a>'+(S.rm==k?'<p class="note">'+tt(m.m)+'</p>':'')+'</div></div>'}
@@ -895,4 +895,4 @@ Object.assign(AR,{'Leave request':'طلب إجازة','Permission':'أذن','Ove
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 render();
-</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script><script src="config.js?v=20261221f"></script><script src="pc-api.js?v=20261221f"></script><script src="online.js?v=20261221f"></script></body></html>
+</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script><script src="config.js?v=20261221g"></script><script src="pc-api.js?v=20261221g"></script><script src="online.js?v=20261221g"></script></body></html>
