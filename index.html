@@ -816,7 +816,7 @@ function reqFileBox(k){const f=REQ_FILE[k];return '<div class="rf"><span>'+tt('A
 function reqForm(k){
  const er=S.err||'';S.err='';let f='';
  if(k=='leave'){
-  f=reqField('Leave type','<select id="rl_type">'+['Annual','Sick','Casual','Unpaid','Maternity','Marriage','Bereavement'].map(x=>'<option>'+tt(x)+'</option>').join('')+'</select>')
+  f=reqField('Leave type','<select id="rl_type">'+['Annual','Sick','Casual'].map(x=>'<option>'+tt(x)+'</option>').join('')+'</select>')
   +reqField('Leave subtype','<select id="rl_sub">'+['Full day','Half day (morning)','Half day (evening)'].map(x=>'<option>'+tt(x)+'</option>').join('')+'</select>')
   +reqField('From','<input type="date" id="rl_from" value="'+TODAY+'">')
   +reqField('To','<input type="date" id="rl_to" value="'+TODAY+'">')
@@ -895,4 +895,4 @@ Object.assign(AR,{'Leave request':'طلب إجازة','Permission':'أذن','Ove
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 render();
-</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script><script src="config.js?v=20261221c"></script><script src="pc-api.js?v=20261221c"></script><script src="online.js?v=20261221c"></script></body></html>
+</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script><script src="config.js?v=20261221d"></script><script src="pc-api.js?v=20261221d"></script><script src="online.js?v=20261221d"></script></body></html>
