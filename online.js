@@ -347,6 +347,33 @@
     if (p) act(p);
   };
 
+
+  // ---------- notifications (leave requests for manager and admin) ----------
+  var NOTES = [], notesLoading = false, notesAt = 0;
+  function paintNotes() {
+    var b = document.getElementById('pc-notes-btn'); if (!b) return;
+    var n = NOTES.filter(function (x) { return !x.read_at; }).length;
+    b.textContent = n ? 'Notifications (' + n + ')' : 'Notifications';
+    b.style.fontWeight = n ? '700' : '';
+  }
+  function loadNotes(force) {
+    if (!O.in || notesLoading) return;
+    if (!force && Date.now() - notesAt < 60000) return;
+    notesLoading = true; notesAt = Date.now();
+    sb.from('notifications').select('*').order('created_at', { ascending: false }).limit(20).then(function (r) {
+      notesLoading = false; if (r.error) return; NOTES = r.data || []; paintNotes();
+    });
+  }
+  window.__pcShowNotes = function () {
+    if (!O.in) return;
+    var rows = NOTES.map(function (n) {
+      return '<div style="padding:8px 0;border-bottom:1px solid var(--bd)"><b>' + esc(n.title) + '</b><div class="note">' + esc(n.body || '') + '</div><div class="note">' + new Date(n.created_at).toLocaleString() + '</div></div>';
+    }).join('') || '<p class="note">No notifications.</p>';
+    pcModal('<b>Notifications</b>' + rows + '<div class="bar"><button class="btn" onclick="pcModalClose()">Close</button></div>');
+    var unread = NOTES.filter(function (n) { return !n.read_at; }).map(function (n) { return n.id; });
+    if (unread.length) sb.from('notifications').update({ read_at: new Date().toISOString() }).in('id', unread).then(function () { loadNotes(true); });
+  };
+
   // ---------- request attachments ----------
   window.__pcUploadRequestFile = function (kind, file) {
     if (!O.in || !O.st) return Promise.reject(new Error('not signed in'));
@@ -379,7 +406,8 @@
     var r = _render.apply(this, arguments);
     try {
       if (O.in && !S.user && !S.lock) { O.in = false; sb.auth.signOut(); }
-      else if (O.in && S.user) diffSync();
+      else if (O.in && S.user) { diffSync(); loadNotes(false); }
+      paintNotes();
     } catch (e) { console.error(e); }
     return r;
   };
