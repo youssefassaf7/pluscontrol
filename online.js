@@ -355,6 +355,10 @@
     var n = NOTES.filter(function (x) { return !x.read_at; }).length;
     b.textContent = n ? 'Notifications (' + n + ')' : 'Notifications';
     b.style.fontWeight = n ? '700' : '';
+    try {
+      if (n && navigator.setAppBadge) navigator.setAppBadge(n);
+      else if (navigator.clearAppBadge) navigator.clearAppBadge();
+    } catch (e) {}
   }
   function loadNotes(force) {
     if (!O.in || notesLoading) return;
@@ -370,6 +374,7 @@
       return '<div style="padding:8px 0;border-bottom:1px solid var(--bd)"><b>' + esc(n.title) + '</b><div class="note">' + esc(n.body || '') + '</div><div class="note">' + new Date(n.created_at).toLocaleString() + '</div></div>';
     }).join('') || '<p class="note">No notifications.</p>';
     pcModal('<b>Notifications</b>' + rows + pushButtonHtml() + '<div class="bar"><button class="btn" onclick="pcModalClose()">Close</button></div>');
+    pushStatus();
     var unread = NOTES.filter(function (n) { return !n.read_at; }).map(function (n) { return n.id; });
     if (unread.length) sb.from('notifications').update({ read_at: new Date().toISOString() }).in('id', unread).then(function () { loadNotes(true); });
   };
@@ -419,6 +424,15 @@
       });
     }).catch(function (e) { alert('Could not enable notifications: ' + ((e && e.message) || e)); });
   };
+  function pushStatus() {
+    if (!pushReady()) return;
+    try {
+      navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) {
+        var box = document.getElementById('pc-pushbox'); if (!box || !sub) return;
+        box.innerHTML = '<div class="note" style="margin-top:10px">Push is on for this device: new requests reach this phone even when the app is closed.</div>';
+      });
+    } catch (e) {}
+  }
   function pushButtonHtml() {
     if (iosNeedsInstall()) {
       var msg = (S.lang === 'ar')
@@ -428,7 +442,7 @@
     }
     if (!pushReady() || Notification.permission === 'granted') return '';
     var lbl = (S.lang === 'ar') ? 'تشغيل الإشعارات على هذا الجهاز' : 'Enable notifications on this device';
-    return '<div style="margin-top:12px"><button class="btn" onclick="__pcEnablePush()">' + lbl + '</button></div>';
+    return '<div id="pc-pushbox" style="margin-top:12px"><button class="btn" onclick="__pcEnablePush()">' + lbl + '</button></div>';
   }
 
   // ---------- live notifications: chime + counts while the app is open ----------
