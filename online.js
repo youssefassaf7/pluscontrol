@@ -27,6 +27,7 @@
     el.style.background = bad ? '#9b1c1c' : '#1f2937'; el.textContent = msg; el.style.display = 'block';
     clearTimeout(el._t); el._t = setTimeout(function () { el.style.display = 'none'; }, bad ? 6000 : 2500);
   }
+  window.toast = toast;
   function busy(on) {
     O.busy += on ? 1 : -1;
     var el = document.getElementById('pc-busy');
@@ -387,7 +388,7 @@
   };
 
   // ---------- assistant bridge: the model call lives in the edge function ----------
-  window.__pcAsk = async function (messages, image) {
+  window.__pcAskStream = async function (messages, image, onDelta) {
     var s = await sb.auth.getSession();
     var tok = s && s.data && s.data.session && s.data.session.access_token;
     if (!tok) throw new Error('unauthorized');
@@ -396,11 +397,30 @@
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok, apikey: window.PC_CONFIG.key },
       body: JSON.stringify({ messages: messages, image: image || null, lang: (window.S && S.lang) || 'en' })
     });
-    var d = {};
-    try { d = await r.json(); } catch (e) { d = {}; }
-    if (!r.ok) throw new Error(d.error || ('http ' + r.status));
-    return d.reply || '';
+    if (!r.ok || !r.body) {
+      var d = {}; try { d = await r.json(); } catch (e) {}
+      throw new Error(d.error || ('http ' + r.status));
+    }
+    var rd = r.body.getReader(), dec = new TextDecoder(), buf = '', out = '', err = '';
+    while (true) {
+      var c = await rd.read();
+      if (c.done) break;
+      buf += dec.decode(c.value, { stream: true });
+      var nl;
+      while ((nl = buf.indexOf('\n')) >= 0) {
+        var line = buf.slice(0, nl).trim(); buf = buf.slice(nl + 1);
+        if (line.indexOf('data:') !== 0) continue;
+        var pay = line.slice(5).trim(); if (!pay) continue;
+        var j = null; try { j = JSON.parse(pay); } catch (e) { continue; }
+        if (j.d) { out += j.d; if (onDelta) onDelta(out); }
+        else if (j.error) { err = String(j.error); }
+      }
+    }
+    if (!out && err) throw new Error(err);
+    if (!out) throw new Error(err || 'empty');
+    return out;
   };
+  window.__pcAsk = async function (messages, image) { return window.__pcAskStream(messages, image, null); };
 
   // ---------- notifications (leave requests for manager and admin) ----------
   var NOTES = [], notesLoading = false, notesAt = 0;
