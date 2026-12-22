@@ -78,6 +78,18 @@
         (w.cells[eid] = w.cells[eid] || {})[c.day] = c.code;
       }
     });
+    // Managers and admins have no schedule cells, so each day they punch gets an attendance-only
+    // row of its own: recorded and shown, never counted in the agent coverage numbers.
+    var roleOf = {}; emps.forEach(function (e) { roleOf[e.id] = e.role; });
+    var haveDay = {}; R.forEach(function (r) { haveDay[r.eid + '|' + r.date] = 1; });
+    var seenDay = {};
+    d.punches.forEach(function (p) {
+      var eid = O.code[p.employee_id]; if (!eid || roleOf[eid] === 'Agent') return;
+      var day = dstr(new Date(p.at)); var k = eid + '|' + day;
+      if (haveDay[k] || seenDay[k]) return;
+      seenDay[k] = 1;
+      R.push({ i: ri++, date: day, eid: eid, code: '', sp: 0, ep: 0, notes: '', leave: 0 });
+    });
     var F = d.punches.map(function (p) {
       return { id: p.id, eid: O.code[p.employee_id], m: Date.parse(p.at) / 60000,
         type: p.kind === 'in' ? 'Check-In' : 'Check-Out', dev: p.device || 'Face + GPS',
