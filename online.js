@@ -47,7 +47,7 @@
     return rows.map(function (r) {
       O.uuid[r.code] = r.id; O.code[r.id] = r.code;
       return { id: r.code, name: r.name, email: r.email || '', role: cap(r.role), _p: r.profile_id, rate: +(r.salary || 0),
-        hire: r.hire_date, jt: r.job_title || '', face: !!r.face_desc, on: r.active ? 1 : 0, sch: r.in_schedule === false ? 0 : 1, wst: r.wst || 'Old', cov: r.coverage || '', ph: '', _u: r.id };
+        hire: r.hire_date, jt: r.job_title || '', fp: r.fp_code || '', face: !!r.face_desc, on: r.active ? 1 : 0, sch: r.in_schedule === false ? 0 : 1, wst: r.wst || 'Old', cov: r.coverage || '', ph: '', _u: r.id };
     });
   }
   function mapState(d) {
@@ -572,7 +572,7 @@
     var e = E.find(function (x) { return x.id === obj.id; });
     if (!e || !e._u) return Promise.resolve();
     busy(true);
-    var patch = { name: obj.name, email: obj.email, role: low(obj.role), hire_date: obj.hire, job_title: obj.jt || null, in_schedule: obj.sch !== 0 };
+    var patch = { name: obj.name, email: obj.email, role: low(obj.role), hire_date: obj.hire, job_title: obj.jt || null, in_schedule: obj.sch !== 0, fp_code: (obj.fp || null) };
     if (obj.code && obj.code !== e.id) patch.code = obj.code;
     return sb.from('employees').update(patch).eq('id', e._u).then(function (r) {
       if (r.error) throw r.error;
