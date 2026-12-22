@@ -635,6 +635,7 @@
   // ---------- passwords -------------------------------------------------------
   window.pcExportGuard = function () { return sb.rpc('export_guard').then(function (r) { return r.error ? { ok: false, msg: r.error.message } : { ok: true }; }); };
   var PWD0 = 'Doctoorum@1';
+  window.PC_FIRST_PW = PWD0;   // single source of truth: the sign-in check, the reset and the Settings card all read this
   function forceChange_(st) {
     var el = document.createElement('div');
     el.id = 'pc-fc';
