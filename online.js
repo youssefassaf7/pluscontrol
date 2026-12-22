@@ -633,6 +633,7 @@
   };
 
   // ---------- passwords -------------------------------------------------------
+  window.pcExportGuard = function () { return sb.rpc('export_guard').then(function (r) { return r.error ? { ok: false, msg: r.error.message } : { ok: true }; }); };
   var PWD0 = 'Doctoorum@1';
   function forceChange_(st) {
     var el = document.createElement('div');
