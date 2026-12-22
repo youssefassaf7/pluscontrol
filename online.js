@@ -150,9 +150,8 @@
       if (p.role !== e.role) ch.role = low(e.role);
       if (p.hire !== e.hire) ch.hire_date = e.hire;
       if (p.rate !== e.rate) ch.salary = e.rate;
-      if (p.on !== e.on) ch.active = !!e.on;
       if (p.name !== e.name) ch.name = e.name;
-      if (Object.keys(ch).length) jobs.push(sb.from('employees').update(ch).eq('id', e._u));
+      if (Object.keys(ch).length) { ch.updated_at = new Date().toISOString(); ch.updated_by = (S.user && S.user.name) || 'app'; jobs.push(sb.from('employees').update(ch).eq('id', e._u)); }
     });
     if (now.CFG !== O.snap.CFG) {
       var patch = {}; Object.keys(CFG).forEach(function (k) { if (CFG[k] !== prev.CFG[k]) patch[k] = CFG[k]; });
@@ -285,7 +284,7 @@
       .then(function () {
         S.eerr = ''; S.tmp = { t: 'Account created', name: n, email: em, pw: pw };
         if (!jt) return refresh();
-        return sb.from('employees').update({ job_title: jt }).eq('email', em).then(function () { return refresh(); });
+        return sb.from('employees').update({ job_title: jt, updated_at: new Date().toISOString(), updated_by: (S.user && S.user.name) || 'app' }).eq('email', em).then(function () { return refresh(); });
       })
       .catch(function (e) { S.eerr = e.message; render(); }).then(function () { busy(false); });
   };
@@ -584,7 +583,7 @@
   window.__pcSetEmpActive = function (uuid, active) {
     if (!O.in || !isM() || !uuid) return Promise.resolve();
     busy(true);
-    return sb.from('employees').update({ active: !!active }).eq('id', uuid).then(function (r) {
+    return sb.from('employees').update({ active: !!active, updated_at: new Date().toISOString(), updated_by: (S.user && S.user.name) || 'app' }).eq('id', uuid).then(function (r) {
       if (r.error) throw r.error;
       toast(S.lang === 'ar' ? (active ? 'تمت الاستعادة' : 'تم الحذف') : (active ? 'Restored' : 'Deleted'));
       return refresh();
