@@ -643,6 +643,17 @@
     return sb.rpc('clear_face', { p_employee: employeeId }).then(function (r) { if (r.error) throw r.error; return true; });
   };
 
+  // ---------- device (WebAuthn) binding ---------------------------------------
+  window.pcDeviceGet = function () {
+    return sb.rpc('my_device').then(function (r) { if (r.error) throw r.error; return r.data || null; });
+  };
+  window.pcDeviceSet = function (cred) {
+    return sb.rpc('set_my_device', { p_cred: cred }).then(function (r) { if (r.error) throw r.error; return true; });
+  };
+  window.pcDeviceClear = function (employeeId) {
+    return sb.rpc('clear_device', { p_employee: employeeId }).then(function (r) { if (r.error) throw r.error; return true; });
+  };
+
   // ---------- passwords -------------------------------------------------------
   window.pcExportGuard = function () { return sb.rpc('export_guard').then(function (r) { return r.error ? { ok: false, msg: r.error.message } : { ok: true }; }); };
   var PWD0 = 'Doctoorum@1';
