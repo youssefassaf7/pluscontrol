@@ -107,6 +107,7 @@
     var ZONE = z ? { name: z.name, lat: z.lat, lng: z.lng, r: z.radius_m } : { name: '', lat: 30.0444, lng: 31.2357, r: 150 };
     var ADJ = {};
     (d.adj || []).forEach(function (a) { var c = O.code[a.employee_id]; if (c) ADJ[c + a.period_from + a.period_to] = +a.amount; });
+    emps.sort(function (a, b) { return String(a.id).localeCompare(String(b.id), undefined, { numeric: true }); });
     return { E: emps, R: R, F: F, LV: LV, PM: PM, XR: XR, SW: SW, SV: SV, ROS: ROS, ZONE: ZONE, CFG: cfg, SH: sh, SHL: shl, LT: lt, NO: no, SCOL: scol, SLBL: lbl, ADJ: ADJ };
   }
 
@@ -384,9 +385,12 @@
   }
   window.__pcShowNotes = function () {
     if (!O.in) return;
+    var ar = window.S && S.lang == 'ar';
     var rows = NOTES.map(function (n) {
-      return '<div style="padding:8px 0;border-bottom:1px solid var(--bd)"><b>' + esc(n.title) + '</b><div class="note">' + esc(n.body || '') + '</div><div class="note">' + new Date(n.created_at).toLocaleString() + '</div></div>';
-    }).join('') || '<p class="note">No notifications.</p>';
+      var tt2 = (ar && n.title_ar) ? n.title_ar : n.title;
+      var bb = (ar && n.body_ar) ? n.body_ar : (n.body || '');
+      return '<div style="padding:8px 0;border-bottom:1px solid var(--bd)"><b>' + esc(tt2) + '</b><div class="note">' + esc(bb) + '</div><div class="note">' + new Date(n.created_at).toLocaleString() + '</div></div>';
+    }).join('') || '<p class="note">' + (ar ? 'لا توجد إشعارات.' : 'No notifications.') + '</p>';
     pcModal('<b>'+(window.S&&S.lang=='ar'?'الإشعارات':'Notifications')+'</b>' + rows + pushButtonHtml() + '<div class="bar"><button class="btn" onclick="pcModalClose()">Close</button></div>');
     pushDiag();
     var unread = NOTES.filter(function (n) { return !n.read_at; }).map(function (n) { return n.id; });
