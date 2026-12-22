@@ -248,7 +248,7 @@
     if (!isOwner()) return;
     var nm = $('#cn').value.trim(), an = $('#cm').value.trim(), em = $('#ce').value.trim().toLowerCase(), st = $('#cs').value || TODAY, en = $('#cen').value;
     if (!nm || !an || !em || !en || en < st) { S.oerr = tt('Fill every field and make sure the end date is after the start date.'); return render(); }
-    var pw = genPw();
+    var pw = PWD0;
     busy(true);
     api.fn({ action: 'create_company', name: nm, contract_start: st, contract_end: en, manager_name: an, manager_email: em, manager_password: pw })
       .then(function () { S.tmp = { t: 'Company created', name: an, email: em, pw: pw }; return ownerTenants(); })
@@ -260,7 +260,7 @@
   window.togT = function (id) { if (!isOwner()) return; var t = tById(id); ownerContract(id, null, null, t.active ? 'suspended' : 'active'); };
   window.resetT = function (id) {
     if (!isOwner()) return; var t = tById(id), m = t.d.E.find(function (e) { return e.role === 'Manager'; }); if (!m) return;
-    var pw = genPw(); busy(true);
+    var pw = PWD0; busy(true);
     sb.from('profiles').select('id').eq('tenant_id', id).eq('role', 'manager').then(function (r) {
       if (r.error || !r.data.length) throw (r.error || new Error('manager not found'));
       return api.fn({ action: 'reset_password', user_id: r.data[0].id, password: pw });
@@ -279,7 +279,7 @@
   window.addEmp = function () {
     var n = $('#nn').value.trim(), em = $('#ne').value.trim().toLowerCase(), jt = $('#njl') ? $('#njl').value.trim() : '';
     if (!n || !em) { S.eerr = tt('Enter a name and an email.'); return render(); }
-    var code = 'E' + pad(Math.max(0, Math.max.apply(null, E.map(function (e) { return +e.id.slice(1) || 0; }))) + 1), pw = genPw(), role = low($('#nr').value);
+    var code = 'E' + pad(Math.max(0, Math.max.apply(null, E.map(function (e) { return +e.id.slice(1) || 0; }))) + 1), pw = PWD0, role = low($('#nr').value);
     busy(true);
     api.fn({ action: 'create_employee', email: em, password: pw, name: n, role: role, code: code, salary: ($('#ns') ? +$('#ns').value : 0) || 0, hire_date: $('#nh').value || TODAY })
       .then(function () {
