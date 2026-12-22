@@ -360,6 +360,32 @@
   };
 
 
+  window.__pcKey = async function (key) {
+    var s = await sb.auth.getSession();
+    var tok = s && s.data && s.data.session && s.data.session.access_token;
+    if (!tok) throw new Error('unauthorized');
+    var r = await fetch(window.PC_CONFIG.url + '/functions/v1/assistant', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok, apikey: window.PC_CONFIG.key },
+      body: JSON.stringify({ action: 'set_key', key: key })
+    });
+    var d = {}; try { d = await r.json(); } catch (e) {}
+    if (!r.ok) throw new Error(d.error || ('http ' + r.status));
+    return d;
+  };
+  window.__pcKeyStatus = async function () {
+    var s = await sb.auth.getSession();
+    var tok = s && s.data && s.data.session && s.data.session.access_token;
+    if (!tok) return { set: false };
+    var r = await fetch(window.PC_CONFIG.url + '/functions/v1/assistant', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok, apikey: window.PC_CONFIG.key },
+      body: JSON.stringify({ action: 'key_status' })
+    });
+    var d = {}; try { d = await r.json(); } catch (e) {}
+    return d;
+  };
+
   // ---------- assistant bridge: the model call lives in the edge function ----------
   window.__pcAsk = async function (messages, image) {
     var s = await sb.auth.getSession();
