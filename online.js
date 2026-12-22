@@ -47,7 +47,7 @@
     return rows.map(function (r) {
       O.uuid[r.code] = r.id; O.code[r.id] = r.code;
       return { id: r.code, name: r.name, email: r.email || '', role: cap(r.role), _p: r.profile_id, rate: +(r.salary || 0),
-        hire: r.hire_date, jt: r.job_title || '', on: r.active ? 1 : 0, sch: r.in_schedule === false ? 0 : 1, wst: r.wst || 'Old', cov: r.coverage || '', ph: '', _u: r.id };
+        hire: r.hire_date, jt: r.job_title || '', face: !!r.face_desc, on: r.active ? 1 : 0, sch: r.in_schedule === false ? 0 : 1, wst: r.wst || 'Old', cov: r.coverage || '', ph: '', _u: r.id };
     });
   }
   function mapState(d) {
@@ -81,7 +81,7 @@
     var F = d.punches.map(function (p) {
       return { id: p.id, eid: O.code[p.employee_id], m: Date.parse(p.at) / 60000,
         type: p.kind === 'in' ? 'Check-In' : 'Check-Out', dev: p.device || 'Face + GPS',
-        lat: p.lat, lng: p.lng, dist: p.distance_m, img: null, void: p.void ? 1 : 0,
+        lat: p.lat, lng: p.lng, dist: p.distance_m, img: null, void: p.void ? 1 : 0, face: p.face_ok === false ? 0 : 1,
         ed: p.edited ? { by: 'Manager', at: '', was: 'Edited' } : null, _id: p.id };
     }).filter(function (p) { return p.eid; });
     var by = function (x) { return x || ''; };
@@ -630,6 +630,17 @@
       var p = m.per[code] || { all: 0, pub: 0 };
       return { pubCells: p.pub, cells: p.all };
     }).catch(function (e) { fail(e); return { pubCells: 0, cells: 0 }; });
+  };
+
+  // ---------- face descriptor (own record only) --------------------------------
+  window.pcFaceGet = function () {
+    return sb.rpc('my_face').then(function (r) { if (r.error) throw r.error; var d = r.data; return Array.isArray(d) ? d : (d ? JSON.parse(d) : null); });
+  };
+  window.pcFaceSet = function (desc) {
+    return sb.rpc('set_my_face', { p_desc: desc }).then(function (r) { if (r.error) throw r.error; return true; });
+  };
+  window.pcFaceClear = function (employeeId) {
+    return sb.rpc('clear_face', { p_employee: employeeId }).then(function (r) { if (r.error) throw r.error; return true; });
   };
 
   // ---------- passwords -------------------------------------------------------
