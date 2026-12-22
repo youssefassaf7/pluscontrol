@@ -361,6 +361,12 @@
   };
 
 
+  // a requester can cancel their own pending request
+  window.__pcCancelRequest = function (kind, id) {
+    if (!O.in || !S.user || !id) return Promise.reject(new Error('offline'));
+    return act(sb.rpc('cancel_request', { p_kind: kind, p_id: id }));
+  };
+
   window.__pcKey = async function (key) {
     var s = await sb.auth.getSession();
     var tok = s && s.data && s.data.session && s.data.session.access_token;
