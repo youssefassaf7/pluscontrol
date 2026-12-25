@@ -48,11 +48,12 @@
     return rows.map(function (r) {
       O.uuid[r.code] = r.id; O.code[r.id] = r.code;
       return { id: r.code, name: r.name, email: r.email || '', role: cap(r.role), _p: r.profile_id, rate: +(r.salary || 0),
-        hire: r.hire_date, jt: r.job_title || '', fp: r.fp_code || '', perms: r.perms || null, face: !!r.face_desc, on: r.active ? 1 : 0, left: r.left_on || null, sch: r.in_schedule === false ? 0 : 1, wst: r.wst || 'Old', cov: r.coverage || '', ph: '', _u: r.id };
+        hire: r.hire_date, jt: r.job_title || '', fp: r.fp_code || '', perms: r.perms || null, face: !!r.face_desc, on: r.active ? 1 : 0, left: r.left_on || null, del: r.deleted_at || null, sch: r.in_schedule === false ? 0 : 1, wst: r.wst || 'Old', cov: r.coverage || '', ph: '', _u: r.id };
     });
   }
   function mapState(d) {
     var emps = mapEmployees(d.employees);
+    var delCodes = {}; d.employees.forEach(function (r) { if (r.deleted_at) delCodes[r.code] = 1; });
     var cfg = Object.assign({}, CFG, d.tenant && d.tenant.settings ? d.tenant.settings : {});
     var sh = {}, kind = {}, shl = [], lt = {}, no = {}, scol = {}, lbl = {};
     var LCOL = { AL: '#b7791f', SL: '#2b8a6e', CL: '#2a7f9e', UL: '#8a5a44', ML: '#c2417c', MG: '#d946a8', BL: '#475569', PH: '#0f766e' };
@@ -70,7 +71,7 @@
     var R = [], ROS = {}, ri = 0;
     d.cells.forEach(function (c) {
       var ws = wkOf(c.day), st = O.weeks[ws], eid = O.code[c.employee_id];
-      if (!eid) return;
+      if (!eid || delCodes[eid]) return;
       if (st === 'published') {
         var leave = kind[c.code] === 'leave';
         R.push({ i: ri++, date: c.day, eid: eid, code: (kind[c.code] === 'work' || kind[c.code] === 'off') ? c.code : 'OFF', lt: leave ? c.code : null, sp: 0, ep: 0, notes: '', leave: 0 });
@@ -664,6 +665,15 @@
       fail(err); if (msg) msg.textContent = (err && err.message) || String(err);
     })
       .then(function () { busy(false); });
+  };
+  window.__pcSetEmpDeleted = function (uuid, on) {
+    if (!O.in || !isM() || !uuid) return Promise.resolve();
+    busy(true);
+    return sb.from('employees').update({ deleted_at: on ? new Date().toISOString() : null, active: on ? false : true, updated_at: new Date().toISOString(), updated_by: (S.user && S.user.name) || 'app' }).eq('id', uuid).then(function (r) {
+      if (r.error) throw r.error;
+      toast(S.lang === 'ar' ? (on ? 'تم الحذف' : 'تمت الاستعادة') : (on ? 'Deleted' : 'Restored'));
+      return refresh();
+    }).catch(function (e) { fail(e); }).then(function () { busy(false); });
   };
   window.__pcSetEmpLeft = function (uuid, date, active) {
     if (!O.in || !isM() || !uuid) return Promise.resolve();
