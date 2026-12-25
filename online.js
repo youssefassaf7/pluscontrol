@@ -48,7 +48,7 @@
     return rows.map(function (r) {
       O.uuid[r.code] = r.id; O.code[r.id] = r.code;
       return { id: r.code, name: r.name, email: r.email || '', role: cap(r.role), _p: r.profile_id, rate: +(r.salary || 0),
-        hire: r.hire_date, jt: r.job_title || '', fp: r.fp_code || '', perms: r.perms || null, face: !!r.face_desc, on: r.active ? 1 : 0, left: r.left_on || null, del: r.deleted_at || null, sch: r.in_schedule === false ? 0 : 1, wst: r.wst || 'Old', cov: r.coverage || '', ph: '', _u: r.id };
+        hire: r.hire_date, jt: r.job_title || '', fp: r.fp_code || '', perms: r.perms || null, face: !!r.face_desc, on: r.active ? 1 : 0, left: r.left_on || null, del: r.deleted_at || null, hist: r.history || [], made: r.created_at || null, sch: r.in_schedule === false ? 0 : 1, wst: r.wst || 'Old', cov: r.coverage || '', ph: '', _u: r.id };
     });
   }
   function mapState(d) {
@@ -166,7 +166,7 @@
       if (p.hire !== e.hire) ch.hire_date = e.hire;
       if (p.rate !== e.rate) ch.salary = e.rate;
       if (p.name !== e.name) ch.name = e.name;
-      if (p.on !== e.on) ch.active = !!e.on;
+      if (p.on !== e.on) { ch.active = !!e.on; ch.history = logEv(e._u, e.on ? 'restored' : 'deactivated', 'auto'); }
       if (Object.keys(ch).length) { ch.updated_at = new Date().toISOString(); ch.updated_by = (S.user && S.user.name) || 'app'; jobs.push(sb.from('employees').update(ch).eq('id', e._u)); }
     });
     if (now.CFG !== O.snap.CFG) {
@@ -666,10 +666,17 @@
     })
       .then(function () { busy(false); });
   };
+  function logEv(uuid, kind, detail) {
+    var e = null;
+    try { e = E.filter(function (x) { return x._u === uuid; })[0]; } catch (x) {}
+    var h = (e && e.hist ? e.hist.slice() : []);
+    h.push({ at: new Date().toISOString(), by: (S.user && S.user.name) || 'app', kind: kind, detail: detail || '' });
+    return h;
+  }
   window.__pcSetEmpDeleted = function (uuid, on) {
     if (!O.in || !isM() || !uuid) return Promise.resolve();
     busy(true);
-    return sb.from('employees').update({ deleted_at: on ? new Date().toISOString() : null, active: on ? false : true, updated_at: new Date().toISOString(), updated_by: (S.user && S.user.name) || 'app' }).eq('id', uuid).then(function (r) {
+    return sb.from('employees').update({ deleted_at: on ? new Date().toISOString() : null, active: on ? false : true, history: logEv(uuid, on ? 'deleted' : 'undeleted', ''), updated_at: new Date().toISOString(), updated_by: (S.user && S.user.name) || 'app' }).eq('id', uuid).then(function (r) {
       if (r.error) throw r.error;
       toast(S.lang === 'ar' ? (on ? 'تم الحذف' : 'تمت الاستعادة') : (on ? 'Deleted' : 'Restored'));
       return refresh();
@@ -678,7 +685,10 @@
   window.__pcSetEmpLeft = function (uuid, date, active) {
     if (!O.in || !isM() || !uuid) return Promise.resolve();
     busy(true);
-    return sb.from('employees').update({ left_on: date || null, active: !!active, updated_at: new Date().toISOString(), updated_by: (S.user && S.user.name) || 'app' }).eq('id', uuid).then(function (r) {
+    var prevE = E.filter(function (x) { return x._u === uuid; })[0];
+    var lk = !date ? 'left_cleared' : ((prevE && prevE.left) ? 'left_changed' : 'left_set');
+    var ldetail = !date ? (prevE && prevE.left ? prevE.left : '') : date;
+    return sb.from('employees').update({ left_on: date || null, active: !!active, history: logEv(uuid, lk, ldetail), updated_at: new Date().toISOString(), updated_by: (S.user && S.user.name) || 'app' }).eq('id', uuid).then(function (r) {
       if (r.error) throw r.error;
       toast(S.lang === 'ar' ? 'تم حفظ تاريخ المشي' : 'Leaving date saved');
       return refresh();
@@ -687,7 +697,7 @@
   window.__pcSetEmpActive = function (uuid, active) {
     if (!O.in || !isM() || !uuid) return Promise.resolve();
     busy(true);
-    return sb.from('employees').update({ active: !!active, updated_at: new Date().toISOString(), updated_by: (S.user && S.user.name) || 'app' }).eq('id', uuid).then(function (r) {
+    return sb.from('employees').update({ active: !!active, history: logEv(uuid, active ? 'restored' : 'deactivated', ''), updated_at: new Date().toISOString(), updated_by: (S.user && S.user.name) || 'app' }).eq('id', uuid).then(function (r) {
       if (r.error) throw r.error;
       toast(S.lang === 'ar' ? (active ? 'تمت الاستعادة' : 'تم الحذف') : (active ? 'Restored' : 'Deleted'));
       return refresh();
