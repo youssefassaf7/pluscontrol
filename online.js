@@ -48,7 +48,7 @@
     return rows.map(function (r) {
       O.uuid[r.code] = r.id; O.code[r.id] = r.code;
       return { id: r.code, name: r.name, email: r.email || '', role: cap(r.role), _p: r.profile_id, rate: +(r.salary || 0),
-        hire: r.hire_date, jt: r.job_title || '', fp: r.fp_code || '', perms: r.perms || null, face: !!r.face_desc, on: r.active ? 1 : 0, sch: r.in_schedule === false ? 0 : 1, wst: r.wst || 'Old', cov: r.coverage || '', ph: '', _u: r.id };
+        hire: r.hire_date, jt: r.job_title || '', fp: r.fp_code || '', perms: r.perms || null, face: !!r.face_desc, on: r.active ? 1 : 0, left: r.left_on || null, sch: r.in_schedule === false ? 0 : 1, wst: r.wst || 'Old', cov: r.coverage || '', ph: '', _u: r.id };
     });
   }
   function mapState(d) {
@@ -165,6 +165,7 @@
       if (p.hire !== e.hire) ch.hire_date = e.hire;
       if (p.rate !== e.rate) ch.salary = e.rate;
       if (p.name !== e.name) ch.name = e.name;
+      if (p.on !== e.on) ch.active = !!e.on;
       if (Object.keys(ch).length) { ch.updated_at = new Date().toISOString(); ch.updated_by = (S.user && S.user.name) || 'app'; jobs.push(sb.from('employees').update(ch).eq('id', e._u)); }
     });
     if (now.CFG !== O.snap.CFG) {
@@ -232,7 +233,7 @@
       if (a[0].error) throw a[0].error; if (a[1].error) throw a[1].error;
       TEN.length = 0;
       a[0].data.forEach(function (t) {
-        var ems = a[1].data.filter(function (e) { return e.tenant_id === t.id; }).map(function (r) { return { id: r.code, name: r.name, email: r.email || '', role: cap(r.role), _p: r.profile_id, rate: +r.salary, hire: r.hire_date, on: r.active ? 1 : 0, ph: '', _u: r.id }; });
+        var ems = a[1].data.filter(function (e) { return e.tenant_id === t.id; }).map(function (r) { return { id: r.code, name: r.name, email: r.email || '', role: cap(r.role), _p: r.profile_id, rate: +r.salary, hire: r.hire_date, on: r.active ? 1 : 0, left: r.left_on || null, ph: '', _u: r.id }; });
         TEN.push({ id: t.id, name: t.name, start: t.contract_start, end: t.contract_end, active: t.status === 'active',
           d: { E: ems, R: [], F: [], LV: [], PM: [], XR: [], SW: [], ROS: {}, ZONE: (typeof ZONE0 !== 'undefined' ? ZONE0 : ZONE), CFG: Object.assign({}, CFG, t.settings || {}), SH: SH, ADJ: {} } });
       });
@@ -333,7 +334,7 @@
 
   function weekPayload(ws) {
     var w = getW(ws), ds = wkDays(ws), cells = [];
-    E.filter(function (e) { return e.on && e.role === 'Agent'; }).forEach(function (e) {
+    E.filter(function (e) { return typeof pcSchedRow === 'function' ? pcSchedRow(e, ws) : (e.on && e.role === 'Agent'); }).forEach(function (e) {
       ds.forEach(function (d) { var c = (w.cells[e.id] || {})[d]; if (c) cells.push({ emp: O.uuid[e.id], day: d, code: c }); });
     });
     return cells;
@@ -663,6 +664,15 @@
       fail(err); if (msg) msg.textContent = (err && err.message) || String(err);
     })
       .then(function () { busy(false); });
+  };
+  window.__pcSetEmpLeft = function (uuid, date, active) {
+    if (!O.in || !isM() || !uuid) return Promise.resolve();
+    busy(true);
+    return sb.from('employees').update({ left_on: date || null, active: !!active, updated_at: new Date().toISOString(), updated_by: (S.user && S.user.name) || 'app' }).eq('id', uuid).then(function (r) {
+      if (r.error) throw r.error;
+      toast(S.lang === 'ar' ? 'تم حفظ تاريخ المشي' : 'Leaving date saved');
+      return refresh();
+    }).catch(function (e) { fail(e); }).then(function () { busy(false); });
   };
   window.__pcSetEmpActive = function (uuid, active) {
     if (!O.in || !isM() || !uuid) return Promise.resolve();

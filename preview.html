@@ -166,7 +166,7 @@ const themeCard=`<div class='card'><h3>${isAr?'المظهر':'Appearance'}</h3><
 const winterCard=`<div class='card'><h3>${isAr?'الوضع الشتوي':'Winter mode'}</h3><p class='note'>${isAr?'شجرة وثلج ورجل ثلج في كل الصفحات.':'A tree, a snowman and falling snow across every page.'}</p><div class='bar'><button class='btn ${S.winter?'':'g'}' onclick='setWinter(1)'>${isAr?'تشغيل':'On'}</button><button class='btn ${S.winter?'g':''}' onclick='setWinter(0)'>${isAr?'إيقاف':'Off'}</button></div></div>`;
 const expCard=(isM()||U().role=='Admin')?`<div class='card'><h3>${isAr?'التصدير':'Exports'}</h3><p class='note'>${isAr?'تنزيل بيانات النظام كاملة بصيغة Excel أو PDF. المدير والأدمن فقط.':'Download the system data as Excel or PDF. Manager and Admin only.'}</p><div class='bar'><button class='btn g' onclick='expo("xlsx",1)'>${isAr?'كل الصفحات (Excel)':'All pages (Excel)'}</button><button class='btn g' onclick='expo("pdf",1)'>${isAr?'كل الصفحات (PDF)':'All pages (PDF)'}</button></div><span id='xmsg' class='note'></span></div>`:'<div id="xmsg"></div>';
 if(!isM()&&U().role!='Admin')return`<h2>Settings</h2>${acct}${langCard}${themeCard}${winterCard}${expCard}${keyCard()}`;
-return`<h2>Settings</h2>${acct}${langCard}${themeCard}${winterCard}${expCard}${keyCard()}${isM()?'':'<p class="ro">View only. Only the Manager can change settings.</p>'}<details class='card' open><summary><b>People</b></summary><h3>Staff roster</h3>${tbl(['ID','Name','Email','Role',tt('Fingerprint code'),'Start date','Status',''],E.filter(e=>e.on&&!pcIsLeft(e)).sort((a,b)=>String(a.id).localeCompare(String(b.id),undefined,{numeric:true})).map(e=>`<tr><td>${e.id}</td><td>${esc(e.name)}${e.jt?`<div class="note">${esc(e.jt)}</div>`:''}</td><td>${esc(e.email)}</td><td>${e.role}</td><td>${e.fp?esc(e.fp):'\u2014'}</td><td>${e.hire}</td><td><span class="t ok">${pcTr('Active','نشط')}</span>${pcLeftOf(e.id)?`<div class="note">${pcTr('Leaving','مشي')} ${pcLeftOf(e.id)}</div>`:''}</td><td>${isM()?`<button class="btn g" onclick="openEmpEdit('${e.id}')">Edit</button> <button class="btn g" onclick="pcAskLeave('${e.id}')">${pcTr('Leaving date','تاريخ المشي')}</button>`:''}</td></tr>`).join(''))}
+return`<h2>Settings</h2>${acct}${langCard}${themeCard}${winterCard}${expCard}${keyCard()}${isM()?'':'<p class="ro">View only. Only the Manager can change settings.</p>'}<details class='card' open><summary><b>People</b></summary><h3>Staff roster</h3>${tbl(['ID','Name','Email','Role',tt('Fingerprint code'),'Start date','Status',''],E.filter(e=>e.on&&!pcIsLeft(e)).sort((a,b)=>String(a.id).localeCompare(String(b.id),undefined,{numeric:true})).map(e=>`<tr><td>${e.id}</td><td>${esc(e.name)}${e.jt?`<div class="note">${esc(e.jt)}</div>`:''}</td><td>${esc(e.email)}</td><td>${e.role}</td><td>${e.fp?esc(e.fp):'\u2014'}</td><td>${e.hire}</td><td><span class="t ok">${pcTr('Active','نشط')}</span>${pcLeftOf(e)?`<div class="note">${pcTr('Leaving','مشي')} ${pcLeftOf(e)}</div>`:''}</td><td>${isM()?`<button class="btn g" onclick="openEmpEdit('${e.id}')">Edit</button> <button class="btn g" onclick="pcAskLeave('${e.id}')">${pcTr('Leaving date','تاريخ المشي')}</button>`:''}</td></tr>`).join(''))}
 ${pcInactiveBlock()}
 ${isM()?empEditCard():''}
 ${isM()?`<div class="bar" style="margin-top:8px"><input id="nn" placeholder="Name"><input id="ne" placeholder="Email"><select id="njl" title="Job title"><option value="">Job title</option>${(CFG.jobTitles||[]).map(t=>`<option>${esc(t)}</option>`).join('')}</select><input id="njn" placeholder="${tt('New job title')}" style="width:140px"><button class="btn g" onclick="addJobTitle()">${tt('Add title')}</button><select id="nr"><option>Agent</option><option>Admin</option><option>Manager</option></select><input id="nh" type="date" title="Start date"><button class="btn" onclick="addEmp()">${tt('Add employee')}</button></div>`:''}
@@ -989,7 +989,7 @@ const stt=w.pub?(w.dirty?`<span class='t warn'>${L?'تعديلات غير منش
 const info=w.pub?(L?'نُشر بواسطة ':'Published by ')+esc(w.by)+(w.at?' • '+w.at:''):'Draft: only the Manager and Admin can see it.';
 const btns=ed?`<div class='bar noprint'><button class='btn' onclick='saveW()'>Save</button><button class='btn g' onclick='fillOff()'>Fill empty cells with OFF</button>${isM()?`<button class='btn' onclick='publishFromEdit()' ${w.pub&&!w.dirty?'disabled':''}>${w.pub?'Publish changes':'Publish schedule'}</button>`:''}</div>`:`<div class='bar noprint'>${isM()?`<button class='btn g' onclick='editW()'>Edit</button><button class='btn' onclick='publishW()' ${w.pub&&!w.dirty?'disabled':''}>${w.pub?'Publish changes':'Publish schedule'}</button>`:''}</div>`;
 return`<h2>Weekly Schedule</h2>${nav}<p class='note'>${stt} ${info}</p>${er?`<p class='bad'>${er}</p>`:''}${btns}<div class='tw'><table class='ros'><tr><th rowspan='2'>Employee</th><th rowspan='2'>Status</th><th rowspan='2'>Task Coverage</th>${ds.map(d=>`<th>${DN(d)}</th>`).join('')}</tr><tr>${ds.map(d=>`<th class='sub'>${fd(d)}</th>`).join('')}</tr>
-${esA.map(e=>`<tr style='${isA()&&e.id==U().id?'background:var(--hd)':''}'><td>${e.name}${pcLeftOf(e.id)?` <span class='t warn'>${pcTr('Left','مشي')}</span>`:''}</td><td>${ed?`<select onchange='setE("${e.id}","wst",this.value)'><option value='New' ${e.wst=='New'?'selected':''}>New</option><option value='Old' ${e.wst=='Old'?'selected':''}>Old</option></select>`:e.wst}</td><td>${ed?`<input value='${esc(e.cov)}' onchange='setE("${e.id}","cov",this.value)'>`:esc(e.cov)}</td>${ds.map(d=>{if(pcPastLeft(e.id,d))return `<td style='padding:3px' title='${pcTr('Left before this day','مشي قبل اليوم ده')}'><span class='note'>—</span></td>`;const c=((cl||{})[e.id]||{})[d]||'';return ed?`<td style='padding:3px'><select class='cs' style='background:${cc(c)}' onchange='setCell("${e.id}","${d}",this.value)'>${opt(c)}</select></td>`:cell(c)}).join('')}</tr>`).join('')}</table></div>
+${esA.map(e=>`<tr style='${isA()&&e.id==U().id?'background:var(--hd)':''}'><td>${e.name}${pcLeftOf(e)?` <span class='t warn'>${pcTr('Left','مشي')} ${pcLeftOf(e)}</span>`:''}</td><td>${ed?`<select onchange='setE("${e.id}","wst",this.value)'><option value='New' ${e.wst=='New'?'selected':''}>New</option><option value='Old' ${e.wst=='Old'?'selected':''}>Old</option></select>`:e.wst}</td><td>${ed?`<input value='${esc(e.cov)}' onchange='setE("${e.id}","cov",this.value)'>`:esc(e.cov)}</td>${ds.map(d=>{if(pcPastLeft(e.id,d))return `<td style='padding:3px' title='${pcTr('Left before this day','مشي قبل اليوم ده')}'><span class='note'>\u2014</span></td>`;const c=((cl||{})[e.id]||{})[d]||'';return ed?`<td style='padding:3px'><select class='cs' style='background:${cc(c)}' onchange='setCell("${e.id}","${d}",this.value)'>${opt(c)}</select></td>`:cell(c)}).join('')}</tr>`).join('')}</table></div>
 <div class='bar' style='margin-top:10px;gap:6px'>${Object.keys(LT).map(k=>`<span class='t' style='background:${LT[k][1]};color:#fff'>${LT[k][0]}</span>`).join('')}</div>`};
 document.head.insertAdjacentHTML('beforeend','<style>.ros th{background:#2B0A16;color:#fff;text-align:center;padding:7px 8px;border:1px solid #5a1830}.ros th.sub{background:var(--hd);color:var(--tx);font-weight:500}.ros td{text-align:center;padding:5px 8px;border:1px solid var(--bd)}.ros td:first-child{text-align:start;font-weight:600}.ros .rc{color:#fff;font-weight:600;min-width:118px}.ros .cs{width:100%;min-width:118px;border:0;color:#fff;font-weight:600;padding:6px;border-radius:4px}.ros .cs option,.ros .cs optgroup{color:#2B0A16;background:#fff}@media print{.ros .cs{appearance:none}}</style>');
 Object.assign(AR,{'Weekly Schedule':'الجدول الأسبوعي','Task Coverage':'تغطية المهام','New':'جديد','Old':'قديم','Previous week':'الأسبوع السابق','This week':'هذا الأسبوع','Next week':'الأسبوع التالي','Copy previous week':'نسخ الأسبوع السابق','Fill empty cells with OFF':'تعبئة الفارغ بـ OFF','Publish schedule':'نشر الجدول','Publish changes':'نشر التعديلات','Print':'طباعة','Draft: only the Manager and Admin can see it.':'مسودة: يراها المدير والأدمن فقط.','The schedule for this week has not been published yet.':'لم يتم نشر جدول هذا الأسبوع بعد.','Annual':'سنوية','Sick':'مرضية','Casual':'عارضة','Unpaid':'بدون أجر','Maternity':'وضع','Marriage':'زواج','Bereavement':'عزاء','Official Holiday':'إجازة رسمية'});
@@ -2285,21 +2285,22 @@ Object.assign(AR,{
 <script>
 /* ---- v14 (20261225pc1): leaving date, inactive list, schedule history ---- */
 function pcTr(en,ar){try{return (typeof S!=='undefined'&&S.lang=='ar')?ar:en}catch(e){return en}}
-try{ if(typeof CFG!=='undefined'&&(!CFG.left||typeof CFG.left!=='object'))CFG.left={}; }catch(e){}
-function pcLeftOf(id){try{return (CFG.left&&CFG.left[id])||null}catch(e){return null}}
-function pcIsLeft(e){if(!e)return false;var l=pcLeftOf(e.id);return !!l&&String(l)<String(TODAY)}
-function pcPastLeft(id,d){var l=pcLeftOf(id);return !!l&&String(d)>String(l)}
-function pcSchedRow(e,ws){if(!e||e.role!='Agent'||e.sch===0)return false;var l=pcLeftOf(e.id);if(l)return String(ws)<=String(l);return !!e.on}
+function pcLeftOf(e){try{return (e&&e.left)?String(e.left):null}catch(x){return null}}
+function pcLeftById(id){try{var e=EM(id);return e&&e.left?String(e.left):null}catch(x){return null}}
+function pcIsLeft(e){var l=pcLeftOf(e);return !!l&&l<=String(TODAY)}
+function pcPastLeft(id,d){var l=pcLeftById(id);return !!l&&String(d)>l}
+function pcSchedRow(e,ws){if(!e||e.role!='Agent'||e.sch===0)return false;var l=pcLeftOf(e);if(l)return String(ws)<=l;return !!e.on}
 function pcSetLeave(id,v){
   if(typeof isM!=='function'||!isM())return;
-  var m=Object.assign({},CFG.left||{});
-  if(v)m[id]=v;else delete m[id];
-  CFG.left=m;render();
+  var e=EM(id);if(!e)return;
+  var act=!v||String(v)>String(TODAY);
+  if(window.__pcSetEmpLeft&&e._u){window.__pcSetEmpLeft(e._u,v||null,act);return}
+  e.left=v||null;e.on=act?1:0;render();
 }
 function pcAskLeave(id){
-  if(!isM())return;var e=EM(id);if(!e)return;var cur=pcLeftOf(id)||'';
+  if(!isM())return;var e=EM(id);if(!e)return;var cur=pcLeftOf(e)||'';
   pcModal('<b>'+pcTr('Leaving date','تاريخ المشي')+'</b><p class="note">'+esc(e.name)+' ('+e.id+')</p>'
-  +'<p class="note">'+pcTr('Set the last day this person works. Up to that day they stay in the roster and on the schedule exactly as they are now. After it passes the account becomes inactive, they move down to the Inactive list, and the schedule stops showing them from that day on. Every week before it keeps their row, and their shifts there stay editable.','حدد آخر يوم عمل للشخص ده. لحد اليوم ده يفضل في القائمة وفي الجدول زي ما هو. بعد ما اليوم يعدي الحساب يبقى غير نشط وينزل في خانة اللي غير نشط، والجدول ما يعرضهوش من اليوم ده وطالع. كل أسبوع قبله صفّه بيفضل موجود وشفتاته تتعدل عادي.')+'</p>'
+  +'<p class="note">'+pcTr('The last day this person works. Up to and including that day they stay in the roster and on the schedule exactly as they are now, and every earlier week keeps their row with their shifts editable. From the next day the schedule leaves their cells empty, and on the leaving date itself the account becomes inactive and moves down to the Inactive list.','ده آخر يوم عمل للشخص. لحد اليوم ده صفّه بيفضل في القائمة وفي الجدول زي ما هو، وكل أسبوع قبله بيفضل فيه شفتاته وتتعدل عادي. من تاني يوم الجدول بيسيب خاناته فاضية، وفي يوم المشي نفسه الحساب يبقى غير نشط وينزل في خانة اللي غير نشط.')+'</p>'
   +'<div class="bar"><label class="note">'+pcTr('Last working day','آخر يوم عمل')+'</label><input id="pcld" type="date" value="'+cur+'"></div>'
   +'<div class="bar"><button class="btn" onclick="pcSaveLeave(\''+id+'\')">'+pcTr('Save','حفظ')+'</button>'
   +(cur?'<button class="btn g" onclick="pcSaveLeave(\''+id+'\',1)">'+pcTr('Clear the date','مسح التاريخ')+'</button>':'')
@@ -2307,24 +2308,24 @@ function pcAskLeave(id){
 }
 function pcSaveLeave(id,clear){
   var el=document.getElementById('pcld');var v=clear?'':(el?el.value:'');
+  if(!clear&&!v){pcModalClose();return}
   pcModalClose();pcSetLeave(id,v);
-  if(typeof toast=='function')toast(clear?pcTr('Leaving date cleared','تم مسح تاريخ المشي'):(v?pcTr('Leaving date saved','تم حفظ تاريخ المشي'):pcTr('No date saved','مفيش تاريخ محفوظ')));
 }
 function pcRestore(id){
   if(!isM())return;var e=EM(id);if(!e)return;
-  pcSetLeave(id,'');
-  if(window.__pcSetEmpActive&&e._u){window.__pcSetEmpActive(e._u,true)}else{e.on=1;render()}
+  if(window.__pcSetEmpLeft&&e._u){window.__pcSetEmpLeft(e._u,null,true);return}
+  e.left=null;e.on=1;render();
 }
 function pcInactiveBlock(){
   var all=(typeof E!=='undefined'?E:[]).filter(function(e){return !e.on||pcIsLeft(e)});
   if(!all.length)return '';
   var rows=all.slice().sort(function(a,b){return String(a.id).localeCompare(String(b.id),undefined,{numeric:true})}).map(function(e){
-    var l=pcLeftOf(e.id)||'';
+    var l=pcLeftOf(e)||'';
     return '<tr><td>'+e.id+'</td><td>'+esc(e.name)+(e.jt?'<div class="note">'+esc(e.jt)+'</div>':'')+'</td><td>'+e.role+'</td><td>'
     +(isM()?'<input type="date" value="'+l+'" onchange="pcSetLeave(\''+e.id+'\',this.value)">':(l||'\u2014'))+'</td><td><span class="t bad">'+pcTr('Inactive','غير نشط')+'</span></td><td>'
     +(isM()?'<button class="btn g" onclick="pcRestore(\''+e.id+'\')">'+pcTr('Restore','استعادة')+'</button>':'')+'</td></tr>';
   }).join('');
-  return '<h3 style="margin-top:16px">'+pcTr('Inactive','غير نشط')+'</h3><p class="note">'+pcTr('Left the company or removed from the roster. Their leaving date is kept here, and the schedule keeps every week before that date.','مشي من الشركة أو اتشال من القائمة. تاريخ المشي محفوظ هنا، والجدول بيحتفظ بكل أسبوع قبل التاريخ ده.')+'</p>'
+  return '<h3 style="margin-top:16px">'+pcTr('Inactive','غير نشط')+'</h3><p class="note">'+pcTr('Left the company or removed from the roster. Their leaving date is kept here, and the schedule keeps every week up to it. Set the date to a later day, or clear it, to bring them back up to the active list.','مشي من الشركة أو اتشال من القائمة. تاريخ المشي محفوظ هنا، والجدول بيحتفظ بكل أسبوع لحد التاريخ ده. لو غيّرت التاريخ ليوم بعد كده أو مسحته، بيرجع تاني في قائمة النشطين.')+'</p>'
   +tbl(['ID','Name','Role',pcTr('Leaving date','تاريخ المشي'),'Status',''],rows);
 }
 var pcSweepBusy=false;
@@ -2333,7 +2334,7 @@ function pcLeftSweep(){
   if(typeof E==='undefined'||typeof S==='undefined'||!S.user)return;
   if(typeof isM!=='function'||!isM())return;
   if(typeof window.__pcSetEmpActive!=='function')return;
-  var due=E.filter(function(e){var l=pcLeftOf(e.id);return l&&String(l)<String(TODAY)&&e.on});
+  var due=E.filter(function(e){var l=pcLeftOf(e);return l&&l<=String(TODAY)&&e.on});
   if(!due.length)return;
   pcSweepBusy=true;
   due.forEach(function(e){e.on=0});
