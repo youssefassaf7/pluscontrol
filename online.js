@@ -598,12 +598,18 @@
   };
 
   // ---------- render hook: logout detection + inline-edit sync ----------------------
-  var _render = window.render;
+  var _render = window.render, _hadUser = false;
   window.render = function () {
     var r = _render.apply(this, arguments);
     try {
-      if (O.in && !S.user && !S.lock) { O.in = false; }   /* pc40: a render never signs him out */
-      else if (O.in && S.user) { diffSync(); loadNotes(false); subscribeNotes(); listenPushClicks(); }
+      /* pc40/pc43: signing out is his decision. A render never destroys the stored session;
+         but once he really is signed in, dropping the user (any sign-out button, whatever its
+         markup) ends the session properly. During boot this never fires. */
+      if (O.in && !S.user && !S.lock) {
+        O.in = false;
+        if (_hadUser && O.boot === 'ok' && typeof window.pcSignOut === 'function') { window.pcSignOut(); }
+      }
+      else if (O.in && S.user) { _hadUser = true; diffSync(); loadNotes(false); subscribeNotes(); listenPushClicks(); }
       paintNotes();
     } catch (e) { console.error(e); }
     return r;
