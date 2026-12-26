@@ -226,7 +226,12 @@
         S.lock = { name: st.company, end: st.contract_end, why: 'archived' };
         return sb.auth.signOut().then(function () { render(); });
       }
-      S.tid = 'ONLINE'; S.user = me; S.view = (/[?&]open=requests/.test(location.search) ? 'requests' : 'home'); S.lerr = 0; render();
+      var nav = null; try { nav = JSON.parse(sessionStorage.getItem('pc-nav') || 'null'); } catch (e) {}
+      S.tid = 'ONLINE'; S.user = me;
+      S.view = (nav && nav.view && nav.view !== 'owner' && typeof V[nav.view] === 'function') ? nav.view
+        : (/[?&]open=requests/.test(location.search) ? 'requests' : 'home');
+      if (S.view === 'requests' && nav && nav.rtab) S.rtab = nav.rtab;
+      S.lerr = 0; render();
     });
   }
   function ownerTenants() {
@@ -597,7 +602,7 @@
   window.render = function () {
     var r = _render.apply(this, arguments);
     try {
-      if (O.in && !S.user && !S.lock) { O.in = false; sb.auth.signOut(); }
+      if (O.in && !S.user && !S.lock) { O.in = false; }   /* pc40: a render never signs him out */
       else if (O.in && S.user) { diffSync(); loadNotes(false); subscribeNotes(); listenPushClicks(); }
       paintNotes();
     } catch (e) { console.error(e); }
@@ -823,9 +828,25 @@
   };
 
   // ---------- keep the session across reloads ---------------------------------------
+  // pc40: a failed status call is a network problem, not a logout. Retry, and never
+  // throw the stored session away.
+  window.__pcSoftRefresh = function () { return refresh(); };
+  window.pcSignOut = function () {
+    try { localStorage.removeItem('pc-uid'); sessionStorage.removeItem('pc-nav'); } catch (e) {}
+    O.in = false; S.user = null; S.lock = null; S.ownerView = false;
+    return sb.auth.signOut().then(function () { render(); }).catch(function () { render(); });
+  };
+  O.boot = 'pending';
   sb.auth.getSession().then(function (r) {
-    if (!r.data || !r.data.session) return;
+    if (!r.data || !r.data.session) { O.boot = 'none'; return; }
     busy(true);
-    return api.status().then(afterAuth).catch(function () { return sb.auth.signOut(); }).then(function () { busy(false); });
+    var attempt = function (n) {
+      return api.status().then(afterAuth).catch(function (e) {
+        if (n <= 1) throw e;
+        return new Promise(function (res) { setTimeout(res, 900 * (4 - n)); }).then(function () { return attempt(n - 1); });
+      });
+    };
+    return attempt(3).then(function () { O.boot = 'ok'; busy(false); })
+      .catch(function (e) { O.boot = 'fail'; busy(false); try { console.warn('Plus Control: session restore failed', e && e.message); } catch (_) {} });
   });
 })();
