@@ -350,8 +350,14 @@
   var _pub = window.publishW;
   window.publishW = function () {
     var ws = RW, payload = weekPayload(ws);
-    _pub.apply(this, arguments);
-    if (O.in && isM()) act(sb.rpc('save_week', { p_week: ws, p_status: 'published', p_cells: payload }));
+    var r = _pub.apply(this, arguments);
+    var w = getW(ws);
+    if (!O.in || !isM()) return r;
+    /* only send the week when the app really published it: a refused publish (empty cells) used to
+       reach the server anyway and replace the week's cells with the payload it had */
+    if (!w || !w.pub) return r;
+    act(sb.rpc('save_week', { p_week: ws, p_status: 'published', p_cells: payload }));
+    return r;
   };
 
 
